@@ -1,14 +1,32 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>R11C Command Tester V7</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>R11C Command Tester V8</title><style>
 *{box-sizing:border-box}body{margin:0;background:#0d1117;color:#ebeff5;font:14px system-ui,sans-serif}main{max-width:660px;padding:15px 13px 30px;margin:auto}h1{font-size:26px;margin:0 0 6px}h2{font-size:17px;margin:0 0 10px}p{color:#9da9b9;margin:5px 0;line-height:1.4}.card{border:1px solid #293345;background:#171d26;border-radius:15px;padding:13px;margin:11px 0}.row{display:flex;gap:8px;align-items:center;justify-content:space-between}.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}button,select,input,textarea{font:inherit;color:inherit}button{border:1px solid #3a4759;border-radius:10px;background:#242d3d;min-height:43px;padding:7px 10px;cursor:pointer;touch-action:manipulation}button:disabled{opacity:.44;cursor:default}.primary{background:#55b8f5;color:#072338;font-weight:750;border:0}button small{display:block;font-size:11px;color:#b9c7d6}input,select,textarea{width:100%;border:1px solid #3a4759;background:#111720;border-radius:9px;padding:9px}textarea{min-height:79px;font:13px monospace;resize:vertical}pre{font:11px/1.45 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:460px;overflow:auto;background:#10151e;border-radius:9px;padding:9px;margin:8px 0;color:#cee2eb;touch-action:pan-y}.ok{color:#62d6ac}.muted{color:#a9b4c3;font-size:11px}.sticky{position:sticky;top:0;z-index:2;background:#171d26;border-radius:0 0 13px 13px;box-shadow:0 2px 12px #0b101b;padding:10px 13px;margin:0 -13px 10px}.sticky .row strong{font-size:15px}.test-result{border-top:1px solid #293345;padding:8px 0}.test-result:first-child{border:0}.result-title{font-weight:650}.result-text{font-size:12px;color:#b2bdcb;margin-top:3px}.good{color:#62d6ac}.warn{color:#f6ca75}.bad{color:#ff9b9b}.status{font-size:12px;margin-top:6px;color:#84cfff}a{color:#84cfff}.small{font-size:12px}label{font-size:12px;color:#b2bdcb}#date{width:auto;max-width:155px}.row button{flex:1}#status{color:#a8c9dc}
 .cmd-table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}.cmd-table th,.cmd-table td{padding:8px 4px;border-bottom:1px solid #293345;text-align:left;vertical-align:middle;overflow-wrap:anywhere}.cmd-table th:nth-child(1){width:20%}.cmd-table th:nth-child(3){width:25%}.cmd-table th:nth-child(4){width:25%}.cmd-table td button{width:100%;min-height:34px;font-size:12px;padding:5px 3px}.cmd-table code{font-size:11px;color:#a6d7f9}.signal{display:inline-block;width:10px;height:10px;border-radius:50%;background:#708095;margin:0 4px 0 0;vertical-align:middle}.signal.pass{background:#57e49c;box-shadow:0 0 7px #57e49766}.signal.warn{background:#f4bb4e}.signal.fail{background:#ff7777}.signal.busy{background:#6ac7fd}.cmd-result{font-size:10px;color:#a9b4c3;display:block;line-height:1.3;margin-top:4px}.cmd-table tr:nth-child(even){background:#11172050}.cmd-table small{display:block;color:#a9b4c3;font-size:10px}.cmd-table .ref td{opacity:.8}.legend{display:flex;flex-wrap:wrap;gap:9px;font-size:11px;margin:8px 0}.cmd-error{color:#f6ca75}
 </style></head><body><main>
-<h1>R11C Command Tester V7</h1><p>Command verification checklist · device information · firmware inspection</p>
+<h1>R11C Command Tester V8</h1><p>QRing command verification · Bluetooth monitor · firmware debugger</p>
 <div class="sticky"><div class="row"><strong id="connection">Disconnected</strong><span id="battery">—</span></div><div class="row" style="margin-top:7px"><button id="connect" class="primary">Connect ring</button><button id="disconnect" disabled>Disconnect</button></div><div id="status" role="status" class="status">Ready</div></div>
-<section class="card" id="firmwareCard"><h2>Device information &amp; firmware</h2>
+<section class="card" id="firmwareCard"><h2>Firmware debugger</h2><p>Inspect a local BIN and compare it with the connected ring. No firmware is written.</p>
 <div class="grid"><button id="readDeviceInfo" class="primary" disabled>Read device information</button><label>Choose firmware (.bin)<input id="firmwareFile" type="file" accept=".bin,application/octet-stream"></label></div>
 <pre id="deviceInfo">Connect to read model, hardware, firmware and software versions.</pre><pre id="firmwareInfo">No firmware selected. File inspection is local.</pre><p id="firmwareMatch" class="muted">No comparison yet.</p>
-<details><summary>OTA upload protocol (not enabled)</summary><p class="small">Firmware analysis found BC 01 start, BC 02 image metadata, BC 03 numbered data blocks, BC 04 validate, BC 05 finish/restart. The file picker checks the vendor wrapper, not the inner bootloader integrity. Firmware upload remains disabled until hardware and recovery are verified. Never flash the experimental counter image just because the wrapper checks pass.</p></details></section>
-<section class="card" id="rawCard"><h2>Raw sensor streaming</h2><div class="row"><button id="rawStart" disabled>Capture 10 seconds</button><button id="rawStop" disabled>Stop streaming</button></div><p id="rawStatus" class="muted">Experimental A1 stream, based on the supplied firmware and related devices. Keep this page open until stop is sent. All frames are logged.</p></section>
+<details open><summary>BIN header and hex viewer</summary>
+<div class="grid" style="margin-top:8px"><label>Byte offset (hex)<input id="fwOffset" value="0000" inputmode="text" spellcheck="false"></label><label>Bytes to display<select id="fwLength"><option>80</option><option selected>256</option><option>512</option><option>1024</option></select></label></div>
+<div class="grid" style="margin-top:8px"><button id="fwPrevious" disabled>Previous</button><button id="fwNext" disabled>Next</button></div><pre id="fwHex">Select a firmware BIN to view bytes.</pre>
+<label>Expected SHA-256 (optional, from trusted OTA metadata)<input id="fwExpected" spellcheck="false" placeholder="64 hexadecimal characters"></label><p id="fwHashMatch" class="muted">No expected hash supplied.</p>
+</details><details open style="margin-top:12px"><summary>OTA packet debugger · offline</summary>
+<p class="small">Confirmed in QRing 1.0.1.191: BC 01 start, 02 metadata, 03 data blocks, 04 verify, 05 finish. Analyse captured complete frames or concatenated fragments; no Send action.</p>
+<label>Direction<select id="otaDirection"><option value="rx">Ring response (RX)</option><option value="tx">App request (TX)</option></select></label>
+<textarea id="otaHex" placeholder="Paste BC packet bytes or multiple fragments"></textarea>
+<div class="grid"><button id="otaDecode" class="primary">Decode bytes</button><button id="otaImport" >Import capture JSON</button></div><input id="otaFile" type="file" accept=".json,application/json" hidden>
+<button id="otaCurrent" style="width:100%;margin-top:7px">Analyse current bulk log</button>
+<pre id="otaResult" aria-live="polite">Waiting for captured OTA data.</pre>
+<p class="muted">Response codes: 00 OK, 01 size, 02 content, 03 command status, 04 format, 05 internal error, 06 low battery. CRC-valid packets do not prove update success.</p>
+<p class="small">Official update check: POST app-update/last-ota, using hardware/firmware and a legitimate device session. This tool does not contact the update server, download firmware, or initiate OTA.</p></details></section>
+<section class="card" id="qringCard"><h2>QRing 1.0.1.191 commands</h2><p>APK-backed commands, not yet verified on R11C. Read settings before writing; optional history is tested one page at a time.</p>
+<h2 style="margin-top:12px">Battery saving</h2><div class="grid"><button id="qBatteryRead" disabled>Read state · 76 00</button><button id="qBatteryOn" disabled>Enable</button><button id="qBatteryOff" disabled>Disable</button></div><p id="qBatteryStatus" role="status">Read state first. Actual power-saving effects unknown.</p>
+<h2 style="margin-top:12px">HRV interval</h2><div class="grid"><button id="qHrvRead" disabled>Read · 38 01</button><label>Monitoring<select id="qHrvFlag" disabled><option value="1">On</option><option value="0">Off</option></select></label><label>Interval<select id="qHrvMinutes" disabled><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option></select></label><button id="qHrvApply" disabled>Apply and read back</button></div><p id="qHrvStatus" role="status">Read first; write is gated by 0A interval-support marker.</p>
+<h2 style="margin-top:12px">Capabilities and paged history</h2><div class="grid"><button id="qCaps" disabled>Read capabilities · 3C</button><label>Page index (0–255)<input id="qPage" type="number" min="0" max="255" step="1" value="0"></label></div><pre id="qCapsStatus">Read capabilities to enable paged HR, oxygen and temperature tests.</pre>
+<div class="grid"><button id="qHrPage" disabled>BC 75 · HR page</button><button id="qOxyPage" disabled>BC 5F · oxygen page</button><button id="qTempPage" disabled>BC 77 · temperature page</button><button id="qOxyDay" disabled>BC 2A · oxygen day</button><button id="qSleepRecent" disabled>BC 27 · recent sleep</button><button id="qSleepAll" disabled>BC 27 · all sleep</button><button id="qManualHr" disabled>BC 28 · manual HR</button><button id="qManualOxy" disabled>BC 49 · manual oxygen</button></div>
+<p id="qHistoryStatus" class="muted">Uses the selected date in Test commands. Sleep can include passive BC 3E nap replies; captured separately in raw log. CRC-valid responses are not decoded into clinical values.</p>
+</section><section class="card" id="rawCard"><h2>Raw sensor streaming</h2><div class="row"><button id="rawStart" disabled>Capture 10 seconds</button><button id="rawStop" disabled>Stop streaming</button></div><p id="rawStatus" class="muted">Experimental A1 stream, based on earlier firmware research; QRing SDK also uses A1 for app-revision functions. Not verified on your model. Keep this page open until stop is sent. All frames are logged.</p></section>
 <section class="card" id="liveCard"><h2>Quick tests</h2><p>Choose the history date below. Live stress uses the ring's current measurement.</p><div class="grid"><button id="quickHR" disabled>Heart-rate history</button><button id="quickStress" disabled>Stress history</button><button id="liveStress" class="primary" disabled>Run live stress test</button></div><p id="liveStatus" role="status">Live stress command confirmed by Ben on R11C. No test running.</p><div id="liveValue" class="result-title"></div><p class="muted">Wear the ring normally. Live testing stops on request or after 60 seconds. Candidate measurements are not yet validated.</p></section>
 <section class="card" id="temperatureCard"><h2>Temperature test</h2>
 <p class="muted">Your V4 returned an empty, CRC-valid temperature history. This tests whether enabling monitoring produces real readings. The R11C sensor is not yet confirmed.</p>
@@ -19,7 +37,7 @@
 <div class="grid"><button id="syncClock" disabled>Sync actual clock</button><button id="clockSeen" disabled>Clock correct on ring</button></div><p id="clockStatus" role="status">Only writes the phone/computer's current local time, after confirmation. Check the ring's clock page.</p>
 <h2 style="margin-top:14px">Counter / display capture</h2><p>Open the ring's likes/praise counter, note the number, tap it once, and record the new number. This listens for notifications; it sends nothing.</p>
 <div class="grid"><label>Before<input id="counterBefore" type="number" min="0" max="999999" placeholder="e.g. 12"></label><label>After<input id="counterAfter" type="number" min="0" max="999999" placeholder="e.g. 13"></label></div><div class="grid" style="margin-top:8px"><button id="counterStart" disabled>Mark before tap</button><button id="counterEnd" disabled>Mark after tap</button></div><p id="counterStatus" role="status">Not started. Export the capture after the experiment.</p></section>
-<section class="card"><div class="row"><h2>Test commands</h2><p class="muted">PulseLoop Android 2.13.0 (97) Colmi command reference. Source: <a href="https://github.com/foureight84/PulseLoopAndroid/tree/v2.13.0%2B97">PulseLoopAndroid</a>, CC BY 4.0. Commands adapted to this tester; physical confirmation remains separate.</p><label>Date <input id="date" type="date"></label></div><p class="muted" id="dateLabel"></p><div class="row" style="margin:10px 0"><button id="runAll" class="primary" disabled>Run all</button><button id="stop" disabled>Stop after current</button></div><div class="row" style="margin-bottom:8px"><button id="runNext" disabled>Verify histories</button><button id="runCompare" disabled>Compare 2 dates</button></div><div id="presets" hidden></div><div class="legend"><span><i class="signal pass"></i>Plausible</span><span><i class="signal warn"></i>Check / incomplete</span><span><i class="signal fail"></i>Failed</span><span><i class="signal"></i>Not tested</span></div>
+<section class="card"><div class="row"><h2>Test commands</h2><p class="muted">QRing 1.0.1.191 and PulseLoop Android 2.13.0 (97) Colmi command reference. Source: <a href="https://github.com/foureight84/PulseLoopAndroid/tree/v2.13.0%2B97">PulseLoopAndroid</a>, CC BY 4.0. Commands adapted to this tester; physical confirmation remains separate.</p><label>Date <input id="date" type="date"></label></div><p class="muted" id="dateLabel"></p><div class="row" style="margin:10px 0"><button id="runAll" class="primary" disabled>Run all</button><button id="stop" disabled>Stop after current</button></div><div class="row" style="margin-bottom:8px"><button id="runNext" disabled>Verify histories</button><button id="runCompare" disabled>Compare 2 dates</button></div><div id="presets" hidden></div><div class="legend"><span><i class="signal pass"></i>Plausible</span><span><i class="signal warn"></i>Check / incomplete</span><span><i class="signal fail"></i>Failed</span><span><i class="signal"></i>Not tested</span></div>
 <p class="muted" id="checkSummary">0 tests completed</p>
 <table class="cmd-table"><thead><tr><th>Command</th><th>Function</th><th>Test</th><th>Result</th></tr></thead><tbody id="commandRows"></tbody></table>
 <details style="margin-top:10px"><summary>Other commands (reference only)</summary><p class="muted">Unknown payloads, notifications, unimplemented settings and disruptive commands are not sent by the scanner.</p><table class="cmd-table"><thead><tr><th>Command</th><th>Function</th><th>Test</th><th>Result</th></tr></thead><tbody id="referenceRows"></tbody></table></details>
@@ -45,7 +63,7 @@
 <p class="muted">Test feedback is included in your exported JSON log.</p>
 </section>
 <section class="card"><h2>Latest decoded results</h2><p class="muted">Zero samples are treated as missing, not as measurements. History timestamps and units are provisional until checked against the original ring app.</p><div id="results"><p>No live results yet. Import a capture or connect and test.</p></div><div class="row" style="margin-top:10px"><button id="importButton">Import capture (.json)</button><button id="clearResults">Clear results</button></div><input id="importCapture" type="file" accept=".json,application/json" hidden><p class="muted">Imported captures stay local and are not transmitted to the ring. Raw sleep and oxygen payloads are shown until their framing is verified.</p></section>
-<section class="card"><h2>Manual command</h2><label for="channel">Channel</label><select id="channel"><option value="uart">UART · 16 bytes</option><option value="bulk">Big data · variable frame</option></select><textarea id="hex" autocapitalize="off" spellcheck="false" placeholder="03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03"></textarea><div class="row"><button id="checksum">Pad / checksum</button><button id="send" class="primary" disabled>Send command</button></div><p class="muted">Manual research mode: any valid hex command, including undocumented commands, after confirmation. UART pads short commands and checks the additive checksum; bulk sends the exact supplied bytes. Unknown commands may reset, erase, change settings or damage the ring. Never use Run all for experimental writes. All notifications are logged.</p></section>
+<section class="card"><h2>Manual command</h2><label for="channel">Channel</label><select id="channel"><option value="uart">UART · 16 bytes</option><option value="bulk">Big data · variable frame</option></select><textarea id="hex" autocapitalize="off" spellcheck="false" placeholder="03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03"></textarea><div class="row"><button id="checksum">Pad / checksum</button><button id="send" class="primary" disabled>Send command</button></div><p class="muted">Manual research mode: valid hex commands after confirmation; BC 01–05 OTA frames are blocked. Unknown commands remain hazardous. UART pads short commands and checks the additive checksum; bulk sends the exact supplied bytes. Unknown commands may reset, erase, change settings or damage the ring. Never use Run all for experimental writes. All notifications are logged.</p></section>
 <section class="card"><div class="row"><h2>Raw packet log</h2><span class="muted" id="count">0 events</span></div><div class="row"><button id="export" class="primary">Export log (.json)</button><button id="clear">Clear</button></div><pre id="log" aria-label="Raw Bluetooth packet log"></pre><p class="muted">All received bytes, channel, timestamp, request ID, and requested date are included locally in the export. Share the log only if you want it analysed.</p></section>
 <details class="card"><summary>Protocol guide &amp; references</summary>
 <h2 style="margin-top:12px">How communication works</h2>
@@ -69,7 +87,7 @@ CRC16/MODBUS: init FFFF, polynomial A001.
 For example: BC 25 01 00 BF 40 00
 One payload byte 00 = no temperature records.
 A bulk frame can arrive across several notifications.</pre>
-<p class="small">LE means the low byte comes first. Many history layouts are provisional. An acknowledgement confirms communication, not sensor support or clinical accuracy. OTA uses types 01–05 on this same bulk channel; don't send manual OTA or flash writes until compatibility is established.</p>
+<p class="small">LE means the low byte comes first. Many history layouts are provisional. An acknowledgement confirms communication, not sensor support or clinical accuracy. OTA uses types 01–05 on this same bulk channel; these frames are blocked from transmission. Use the offline firmware debugger.</p>
 <p><a href="https://github.com/aimindseye/colmi-r02-firmware#official-qring-dfu-state-machine">QRing OTA research</a> · <a href="https://www.st.com/resource/en/datasheet/lis2dw12.pdf">LIS2DW12 temperature registers</a></p><p class="small">Related QRing devices; R11C-specific decoding is still experimental.</p><p><a href="https://github.com/tahnok/colmi_r02_client">Colmi client and packet format</a> · <a href="https://github.com/ngeorge15/smart-ring/blob/main/PROTOCOL.md">History and Big Data observations</a> · <a href="https://philipptheserver.com/posts/reverse-engineering-smart-ring-ble-protocol-clean-room/">Read-only capture findings</a> · <a href="https://github.com/orviwan/mcp-for-colmi-smartring/blob/master/docs/colmi_ble_protocol_spec.md">Alternate bulk framing and live sensor command candidate</a> · <a href="https://github.com/FedericoCacciari/gadgetbridge/blob/master/app/src/main/java/nodomain/freeyourgadget/gadgetbridge/service/devices/yawell/ring/YawellRingDeviceSupport.java">Yawell/Colmi display settings (0x05)</a></p></details>
 </main><script>
 
@@ -97,9 +115,19 @@ function same(a,b){return a.length===b.length&&a.every((v,i)=>v===b[i])}
 function allZero(b,start){return b.slice(start,15).every(x=>x===0)}
 const DIS='0000180a-0000-1000-8000-00805f9b34fb';
 const disFields=[['Model','2a24'],['Hardware revision','2a27'],['Firmware revision','2a26'],['Software revision','2a28'],['Manufacturer','2a29']];
-let deviceInfo=null,firmwareInfo=null,rawRunning=false,rawStopRequested=false,intervalTempSupported=null;
+let deviceInfo=null,firmwareInfo=null,firmwareBytes=null,firmwareGeneration=0,rawRunning=false,rawStopRequested=false,intervalTempSupported=null;
+let qrCaps=null,qrBattery=null,qrHrv=null;
 const tests=[
  {id:'battery',name:'Battery',tag:'03',ch:'uart',build:()=>uart(3)},
+ {id:'qBattery',name:'Battery saving (read)',tag:'76 00',ch:'uart',prior:'QRing SDK; physical support unknown',build:()=>uart(0x76,[0])},
+ {id:'qHrPage',name:'QRing interval HR page',tag:'BC 75 + day/page',ch:'bulk',manualOnly:true,cap:'hr',build:d=>bulkFrame(0x75,[d.offset,qrPage()])},
+ {id:'qOxyPage',name:'QRing interval oxygen page',tag:'BC 5F + day/page',ch:'bulk',manualOnly:true,cap:'oxygen',build:d=>bulkFrame(0x5f,[d.offset,qrPage()])},
+ {id:'qTempPage',name:'QRing interval temperature page',tag:'BC 77 + day/page',ch:'bulk',manualOnly:true,cap:'temp',build:d=>bulkFrame(0x77,[d.offset,qrPage()])},
+ {id:'qOxyDay',name:'QRing oxygen day selector',tag:'BC 2A + selector',ch:'bulk',manualOnly:true,build:d=>bulkFrame(0x2a,[d.offset])},
+ {id:'qSleepRecent',name:'QRing recent sleep selector',tag:'BC 27 + 00 01',ch:'bulk',manualOnly:true,build:()=>bulkFrame(0x27,[0,1])},
+ {id:'qSleepAll',name:'QRing full sleep selector',tag:'BC 27 + FF 01',ch:'bulk',manualOnly:true,build:()=>bulkFrame(0x27,[255,1])},
+ {id:'qManualHr',name:'QRing manual HR history',tag:'BC 28 + FF',ch:'bulk',manualOnly:true,build:()=>bulkFrame(0x28,[255])},
+ {id:'qManualOxy',name:'QRing manual oxygen history',tag:'BC 49 + FF',ch:'bulk',manualOnly:true,build:()=>bulkFrame(0x49,[255])},
  {id:'hrLocal',name:'Heart rate · local midnight',tag:'15 + epoch',ch:'uart',build:d=>uart(0x15,le32(d.localEpoch))},
  {id:'hrWall',name:'Heart rate · wall clock',tag:'15 + UTC-encoded midnight',ch:'uart',build:d=>uart(0x15,le32(d.wallEpoch))},
  {id:'hrOffset',name:'Heart rate · day offset',tag:'15 + offset (alternate)',ch:'uart',build:d=>uart(0x15,[d.offset])},
@@ -129,15 +157,16 @@ const tests=[
  {id:'accelID',name:'Accelerometer ID',tag:'C7 01 0F 01',ch:'uart',manualOnly:true,build:()=>uart(0xc7,[1,0x0f,1])},
  {id:'tempRaw8',name:'Raw temperature (8-bit candidate)',tag:'C7 01 26 01',ch:'uart',manualOnly:true,build:()=>uart(0xc7,[1,0x26,1])},
  {id:'tempRaw12',name:'Raw temperature (12-bit candidate)',tag:'C7 01 0D 02',ch:'uart',manualOnly:true,build:()=>uart(0xc7,[1,0x0d,2])},
- {id:'history7A',name:'Additional history (unknown format)',tag:'7A 01 00',ch:'uart',manualOnly:true,build:()=>uart(0x7a,[1,0])},
  {id:'config7C',name:'12-byte configuration (read candidate)',tag:'7C 01',ch:'uart',manualOnly:true,build:()=>uart(0x7c,[1])}
 ];
 // Guard exact read request shapes. New/undocumented command IDs and write actions are rejected.
 function readAllowed(ch,b){
+ if(ch==='bulk'&&qrBulkReadAllowed(b))return true;
  if(ch==='bulk')return [bulk(0x25),bulk(0x27),bulk(0x2a),bulkAlt(0x27),bulkAlt(0x2a),bulkFrame(0x27,[255,1]),bulkFrame(0x25,[6]),...Array.from({length:32},(_,d)=>bulkFrame(0x77,[d,0]))].some(v=>same(b,v));
  if(ch!=='uart'||b.length!==16||b[15]!==sum(b.subarray(0,15)))return false;
  const c=b[0];
- if([uart(5,[3]),uart(0xc7,[1,0x0f,1]),uart(0xc7,[1,0x26,1]),uart(0xc7,[1,0x0d,2]),uart(0x7a,[1,0]),uart(0x7c,[1])].some(v=>same(v,b)))return true;
+ if([uart(5,[3]),uart(0xc7,[1,0x0f,1]),uart(0xc7,[1,0x26,1]),uart(0xc7,[1,0x0d,2]),uart(0x7c,[1])].some(v=>same(v,b)))return true;
+ if(c===0x76)return same(b,uart(0x76,[0]));
  if([3,0x48,0x3c].includes(c))return allZero(b,1);
  if([0x16,0x21,0x2c,0x36,0x38].includes(c))return b[1]===1&&allZero(b,2);
  if(c===0x3a)return b[1]===3&&b[2]===1&&allZero(b,3);
@@ -170,6 +199,9 @@ const checkMap=new Map();
 const liveKinds={1:{name:'Heart rate',unit:'bpm',min:30,max:240},3:{name:'Blood oxygen',unit:'%',min:70,max:100},8:{name:'Stress',unit:'/ 100',min:1,max:100},10:{name:'HRV',unit:'(units unverified)',min:1,max:255},11:{name:'Temperature',unit:'°C (candidate)',min:1,max:255}};
 const provenRows={battery:'Verified on R11C',hrWall:'Plausible data captured; PulseLoop uses wall-clock epoch',hrv:'Plausible data captured',stress:'Plausible data captured',steps:'Matching frames captured',sleep:'CRC-valid frames captured',spo2:'CRC-valid frames captured',displayRead:'Verified on R11C',accelID:'Verified register ID 44',tempRaw8:'Raw register read verified; units provisional',tempSet:'Read-back confirmed',capabilities:'Matching reply captured'};
 const controls=[
+ {id:'qBatteryWrite',tag:'76 01 flag',name:'Battery saving on/off',action:'Settings',target:'qringCard',prior:'QRing SDK; read-back required'},
+ {id:'qHrvWrite',tag:'38 02 flag 0A interval',name:'Independent HRV interval',action:'Settings',target:'qringCard',prior:'QRing SDK; capability gated'},
+ {id:'otaDebugger',tag:'BC 01–05',name:'OTA firmware debugger',action:'Inspect',target:'firmwareCard',prior:'Offline only'},
  {id:'deviceInfo',tag:'GATT 180A',name:'Read hardware / firmware revisions',action:'Test'},
  {id:'rawStream',tag:'A1 04 04',name:'Raw streaming candidate',action:'Test'},
  {id:'rawStop',tag:'A1 02',name:'Stop raw streaming',action:'Stop',target:'rawCard'},
@@ -185,7 +217,7 @@ const controls=[
  {id:'live11',tag:'69 0B 25',name:'Live temperature · PulseLoop',kind:11,action:'Test',prior:'Source-backed; not yet physically verified'},
  {id:'liveStop',tag:'6A xx value 00',name:'Stop active measurement',action:'Stop',stop:true,prior:'6A 03 acknowledged on R11C'},
  ...[1,3,8,10,11].map(k=>({id:'stop'+k,tag:'6A '+fmt([k])+' 00 00',name:'Stop '+liveKinds[k].name+' (if stuck)',action:'Stop',stopKind:k})),
- ...[0x2c,0x36,0x38].flatMap((c,i)=>[1,0].map(flag=>({id:'pref'+c+'_'+flag,tag:fmt([c,2,flag]),name:['SpO₂','Stress','HRV'][i]+' monitoring '+(flag?'on':'off'),action:'Test',pref:[c,flag],prior:'PulseLoop write; read-back required'}))),
+ ...[0x2c,0x36].flatMap((c,i)=>[1,0].map(flag=>({id:'pref'+c+'_'+flag,tag:fmt([c,2,flag]),name:['SpO₂','Stress','HRV'][i]+' monitoring '+(flag?'on':'off'),action:'Test',pref:[c,flag],prior:'PulseLoop write; read-back required'}))),
  {id:'legacyHrStart',tag:'1E 01',name:'Legacy realtime HR start',action:'Prepare',manualBytes:[0x1e,1],prior:'PulseLoop; use 1E 02 to stop'},
  {id:'legacyHrPoll',tag:'1E 03',name:'Legacy realtime HR continue',action:'Prepare',manualBytes:[0x1e,3],prior:'PulseLoop; keep test brief'},
  {id:'legacyHrStop',tag:'1E 02',name:'Legacy realtime HR stop',action:'Prepare',manualBytes:[0x1e,2],prior:'PulseLoop'},
@@ -199,10 +231,15 @@ const refRows=[
  ['04','Phone/app name','Configuration write'],
  ['07 / 13','Other exercise requests','Unverified; PulseLoop uses 77 status type'],
  ['77 / 78','Sport session / telemetry','77 controls; 78 is ring-initiated telemetry'],
- ['BC 3E','Naps','Ring-initiated, not requested'],
+ ['BC 3E','Nap history response','QRing sleep handler; passive, not sent'],
+ ['BC 4B','Abnormal reset info','QRing diagnostic reader; sequence not established; reference only'],
+ ['2C 02 flag extra','Extended oxygen configuration','Extra byte semantics not verified; do not write'],
+ ['3A type 01 / 02','Typed extended sensor settings','Temperature 03 implemented; additional settings unverified'],
+ ['7A / 7B','Worship data / target','QRing SDK; not extra health history'],
+ ['BC 01–05','Firmware OTA','Inspect captured frames in debugger; transmit disabled'],
  ['14 / 0E / BC 47','Blood pressure / blood sugar','Not supported on Colmi/R11C; do not request'],
  ['2F','Packet size','Passive response; no write needed'],
- ['08 01','Power off','PulseLoop; disruptive, reference only'],
+ ['08 01','Power off','QRing SDK and PulseLoop; disruptive, reference only'],
  ['0A 02 00 units sex age height weight 78 5A 00','Profile / clock format','PulseLoop full profile write; may affect calibration, reference only'],
  ['0F','Firmware-specific action','Manual only; hazardous'],
  ['17','Personalization','Unverified payload'],
@@ -260,7 +297,9 @@ function triage(a,result){
  if(b[0]===0xc7){if(b[2]===0x0f){if([0x23,0x44].includes(r[1])){accelId=r[1];return ['pass','Chip ID 0x'+fmt([r[1]])+(r[1]===0x44?' (LIS2DW12-family candidate)':'')]}return ['warn','ID byte 0x'+fmt([r[1]])+'; not recognized'];}const raw=b[3]===2?(r[1]|r[2]<<8):r[1],signed=b[3]===2?(raw<<16>>16)/256:(raw<<24>>24);return ['warn','Raw '+fmt(r.slice(1,1+b[3]))+(accelId===0x44?' · candidate '+(25+signed).toFixed(2)+' °C':' · chip ID/units unverified')];}
  if([0x15,0x37,0x39,0x43].includes(b[0])&&r[1]===255)return ['warn','No data / rejected date'];
  if(b[0]===3)return r[1]<=100&&[0,1].includes(r[2])?['pass',r[1]+'% battery']:['warn','Unexpected battery fields'];
- if(b[0]===0x3c){intervalTempSupported=!!(r[9]&128);return ['pass','BLE pairing '+((r[2]&8)?'yes':'no')+'; interval temperature '+(intervalTempSupported?'yes':'no')];}
+ if(b[0]===0x76){const v=qrBatteryReply(frames);qrBattery=v;qrRender();return v===null?['warn','Unrecognized battery-saving reply']:['pass','Battery saving '+(v?'ON':'OFF')+'; effect unverified'];}
+ if(b[0]===0x38){qrHrv=qrHrvReply(frames);qrRender();return qrHrv?['pass','Monitoring '+(qrHrv.flag?'ON':'OFF')+'; '+(qrHrv.support?qrHrv.minutes+' min':'interval not advertised')]:['warn','Unrecognized HRV setting'];}
+ if(b[0]===0x3c){qrCaps=qrCapabilityReply(r);intervalTempSupported=qrCaps?.temp??null;qrRender();return qrCaps?['pass','RT11 '+(qrCaps.rt11?'yes':'no')+'; interval HR '+(qrCaps.hr?'yes':'no')+'; oxygen '+(qrCaps.oxygen?'yes':'no')+'; temp '+(qrCaps.temp?'yes':'no')]:['warn','Unrecognized capabilities'];}
  if(b[0]===0x16){const setting=parseHRSetting(frames);return setting?['pass',setting.minutes+' min; read only']:['warn','Unrecognized HR setting']}
  if([0x2c,0x36,0x38].includes(b[0]))return r[1]===1&&[0,1,2].includes(r[2])?['pass','Setting reply; flag '+r[2]]:['warn','Unrecognized setting'];
  if(b[0]===0x3a){const t=parseTempSetting(frames);return t===null?['warn','Unknown temperature reply']:['pass','Monitoring '+(t===1?'enabled':'disabled')];}
@@ -502,6 +541,9 @@ function decodeHistory(name, frames, date, ch){
   result.lines=[vals.length+' candidate result(s)',vals.length?'Latest: '+vals.at(-1)+' '+k.unit:'', 'Raw first frame: '+fmt(b)];return result;
  }
  if(cmd===0x3a&&b[1]===3&&b[2]===1){const t=parseTempSetting(frames);if(t!==null){result.status='Decoded temperature setting';result.lines=['Monitoring '+(t?'enabled':'disabled')];return result}}
+ if(cmd===0x76){const v=qrBatteryReply(frames);if(v!==null){result.status='Battery saving state';result.lines=[v?'ON':'OFF','Actual effect not established'];return result}}
+ if(cmd===0x38){const v=qrHrvReply(frames);if(v){result.status='Decoded HRV configuration';result.lines=['Monitoring '+(v.flag?'ON':'OFF'),v.support?v.minutes+' minutes · independent interval supported':'Independent interval not advertised'];return result}}
+ if(cmd===0x3c){const v=qrCapabilityReply(b);if(v){result.status='QRing capability flags';result.lines=Object.entries(v).map(([k,x])=>k+': '+(x?'yes':'no'));return result}}
  if(cmd===0x16&&b[1]===1){const v=parseHRSetting(frames);if(v){result.status='Decoded HR interval';result.lines=[v.minutes+' minutes · logging '+(v.enabled===1?'enabled':'disabled'),'Raw: '+fmt(v.raw)];return result}}
  if(cmd===3&&b[1]<=100){result.status='Verified battery';result.lines=[b[1]+'%'];return result}
  if([0x15,0x37,0x39].includes(cmd)){
@@ -570,7 +612,8 @@ function ui(){
  $('runAll').disabled=!r||locked;$('runNext').disabled=!r||locked;$('runCompare').disabled=!r||locked;$('stop').disabled=!running;$('send').disabled=!r||locked;
  document.querySelectorAll('[data-preset]').forEach(b=>{const t=tests.find(x=>x.id===b.dataset.preset);b.disabled=!r||locked||!channels[t.ch]});
  $('date').disabled=locked;$('channel').disabled=locked;$('clear').disabled=locked;
- for(const t of tests){const b=$('test_'+t.id);if(b)b.disabled=!r||locked||!channels[t.ch]}
+ for(const t of tests){const b=$('test_'+t.id);if(b)b.disabled=!r||locked||!channels[t.ch]||(t.cap&&qrCaps?.[t.cap]!==true)}
+ qrUi(r,locked);
  for(const t of controls){const b=$('test_'+t.id);if(b)b.disabled=t.target?locked:t.stop?!r||!live||live.starting||live.stopping:t.stopKind?!r||connecting||running||!!active||settingBusy||!!(live&&(live.kind!==t.stopKind||live.starting||live.stopping)):!r||locked}
 
 }
@@ -610,14 +653,14 @@ async function openChannel(server,ch,which){
  channels[ch]={rx,tx};record('INFO',{message:'Notifications enabled: '+ch});
 }
 function disconnected(which){
- if(which!==epoch)return;epoch++;connecting=false;stopFlag=true;if(live){record('END',{requestId:live.id,name:'Live '+live.name+' start',channel:'uart',result:'Disconnected',notifications:live.frames.length});setCheck('live'+live.kind,'fail','Disconnected');setLive('Disconnected during live test.');clearLive()}channels={};$('battery').textContent='—';finish('Disconnected');note('Ring disconnected.');record('INFO',{message:'Disconnected'});ui();
+ if(which!==epoch)return;epoch++;connecting=false;stopFlag=true;if(live){record('END',{requestId:live.id,name:'Live '+live.name+' start',channel:'uart',result:'Disconnected',notifications:live.frames.length});setCheck('live'+live.kind,'fail','Disconnected');setLive('Disconnected during live test.');clearLive()}channels={};qrCaps=null;qrBattery=null;qrHrv=null;intervalTempSupported=null;deviceInfo=null;compareFirmware();qrRender();$('battery').textContent='—';finish('Disconnected');note('Ring disconnected.');record('INFO',{message:'Disconnected'});ui();
 }
 async function connect(){
  if(connecting||ready()||!supported())return;
  let which=++epoch;connecting=true;note('Choose R11C');ui();
  try{
   const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'R11C'}],optionalServices:[UUID.uart.service,UUID.bulk.service,DIS]});
-  if(which!==epoch)return;device=d;deviceInfo=null;accelId=null;intervalTempSupported=null;$('deviceInfo').textContent='Connected; press Read device information.';compareFirmware();d.addEventListener('gattserverdisconnected',()=>disconnected(which),{once:true});
+  if(which!==epoch)return;device=d;deviceInfo=null;accelId=null;intervalTempSupported=null;qrCaps=null;qrBattery=null;qrHrv=null;qrRender();$('deviceInfo').textContent='Connected; press Read device information.';compareFirmware();d.addEventListener('gattserverdisconnected',()=>disconnected(which),{once:true});
   const server=await d.gatt.connect();await openChannel(server,'uart',which);
   try{await openChannel(server,'bulk',which)}catch(e){record('INFO',{message:'Big data unavailable: '+e.message})}
   if(which===epoch&&ready()){record('INFO',{message:'Connected to '+(d.name||'ring')});note('Connected. Select date and Run all.')}
@@ -630,10 +673,12 @@ async function runRequest(name,ch,bytes,d,intervalWrite=false){
  const authorizedDisplay=intervalWrite==='display'&&settingBusy&&!running&&!live&&displayWriteAllowed(ch,bytes);
  const authorizedTemp=intervalWrite==='temp'&&settingBusy&&!running&&!live&&tempWriteAllowed(ch,bytes);
  const authorizedClock=intervalWrite==='clock'&&settingBusy&&!running&&!live&&clockWriteAllowed(ch,bytes);
+ const authorizedQr=intervalWrite==='qring'&&settingBusy&&!running&&!live&&qrWriteAllowed(ch,bytes);
+ if(ch==='bulk'&&bytes[0]===0xbc&&bytes[1]>=1&&bytes[1]<=5)throw Error('OTA transmission disabled; use offline firmware debugger.');
  const authorizedManual=intervalWrite==='manual'&&settingBusy&&!running&&!live;
  const authorizedRaw=intervalWrite==='raw'&&settingBusy&&ch==='uart'&&[uart(0xa1,[4,4]),uart(0xa1,[2])].some(v=>same(bytes,v));
  const authorizedFind=intervalWrite==='find'&&settingBusy&&!running&&!live&&ch==='uart'&&same(bytes,uart(0x50,[0x55,0xaa]));
- if(!readAllowed(ch,bytes)&&!authorizedInterval&&!authorizedDisplay&&!authorizedFind&&!authorizedTemp&&!authorizedClock&&!authorizedManual&&!authorizedRaw)throw Error('Blocked: command is not an allowed read or confirmed settings change.');
+ if(!readAllowed(ch,bytes)&&!authorizedInterval&&!authorizedDisplay&&!authorizedFind&&!authorizedTemp&&!authorizedClock&&!authorizedManual&&!authorizedRaw&&!authorizedQr)throw Error('Blocked: command is not an allowed read or confirmed settings change.');
  const id=++requestNo,which=epoch;
  const done=new Promise(resolve=>{active={id,name,ch,bytes,manual:authorizedManual,date:d?.date||null,frames:[],count:0,resolve,deadline:null,quiet:null,summary:'',noData:false};active.deadline=setTimeout(()=>{if(active?.id===id)finish(active.count?'Capture time limit':'No response',active.count+' notification(s)')},authorizedRaw?(bytes[1]===2?1800:10500):ch==='bulk'?30000:15000)});
  const test=tests.find(t=>t.name===name);
@@ -652,7 +697,7 @@ function selectedDate(){const d=dateInfo($('date').value);$('dateLabel').textCon
 function fill(t,d){$('channel').value=t.ch;const b=t.build(d);$('hex').value=fmt(b);return b}
 async function runPreset(id){
  if(running||active||live||settingBusy)return;
- try{const d=selectedDate(),t=tests.find(x=>x.id===id);if(t.id==='tempInterval'&&intervalTempSupported!==true){setCheck(t.id,'warn','Read 3C first; only supported if interval-temperature bit is set');return;}if(t.manualOnly&&!confirm('Individual diagnostic read. Test '+t.tag+'?'))return;await runRequest(t.name,t.ch,fill(t,d),d)}catch(e){note(e.message);record('ERROR',{message:e.message})}
+ try{const d=selectedDate(),t=tests.find(x=>x.id===id);if(t.cap&&qrCaps?.[t.cap]!==true){setCheck(t.id,'warn','Read 3C first; support not advertised');return;}if(t.id==='tempInterval'&&intervalTempSupported!==true){setCheck(t.id,'warn','Read 3C first; only supported if interval-temperature bit is set');return;}if(t.manualOnly&&!confirm('Individual diagnostic read. Test '+t.tag+'?'))return;await runRequest(t.name,t.ch,fill(t,d),d);if(t.id.startsWith('q')&&t.ch==='bulk')$('qHistoryStatus').textContent=t.name+': '+(checkMap.get(t.id)?.detail||'Inspect raw log.');}catch(e){note(e.message);record('ERROR',{message:e.message})}
 }
 async function runAll(mode='all'){
  if(running||active||live||settingBusy||!ready())return;
@@ -708,11 +753,11 @@ function inspectFirmwareBytes(b,name){
  return {name,bytes:b.length,magic:magic.toString(16),lengthA,lengthB,expected,actual,firmware,hardware,wrapperOK};
 }
 async function selectFirmware(){
- firmwareInfo=null;const f=$('firmwareFile').files[0];if(!f){$('firmwareInfo').textContent='No firmware selected.';compareFirmware();return}
- try{if(f.size>4*1024*1024)throw Error('File is larger than expected for this ring.');const b=new Uint8Array(await f.arrayBuffer());firmwareInfo=inspectFirmwareBytes(b,f.name);
- if(globalThis.crypto?.subtle){const digest=await crypto.subtle.digest('SHA-256',b);firmwareInfo.sha256=fmt(new Uint8Array(digest)).replace(/ /g,'').toLowerCase()}
- const x=firmwareInfo;$('firmwareInfo').textContent=[x.name,'Size: '+x.bytes+' bytes','Firmware: '+x.firmware,'Hardware: '+x.hardware,'Vendor wrapper: '+(x.wrapperOK?'PASS':'FAIL'),'Payload byte-sum: '+x.actual.toString(16)+' expected '+x.expected.toString(16),x.sha256?'SHA-256: '+x.sha256:'','Inner image validation: NOT VERIFIED'].filter(Boolean).join('\n');record('FIRMWARE_INSPECTED',{...x});
- }catch(e){$('firmwareInfo').textContent=e.message}compareFirmware();
+ firmwareInfo=null;const gen=++firmwareGeneration;firmwareBytes=null;const f=$('firmwareFile').files[0];if(!f){$('firmwareInfo').textContent='No firmware selected.';renderFirmwareHex();compareFirmwareHash();compareFirmware();return}
+ try{if(f.size>4*1024*1024)throw Error('File is larger than expected for this ring.');const b=new Uint8Array(await f.arrayBuffer());if(gen!==firmwareGeneration)return;firmwareBytes=b;const inspected=inspectFirmwareBytes(b,f.name);
+ if(globalThis.crypto?.subtle){const digest=await crypto.subtle.digest('SHA-256',b);inspected.sha256=fmt(new Uint8Array(digest)).replace(/ /g,'').toLowerCase()}
+ if(gen!==firmwareGeneration)return;firmwareInfo=inspected;const x=firmwareInfo;$('firmwareInfo').textContent=[x.name,'Size: '+x.bytes+' bytes','Firmware: '+x.firmware,'Hardware: '+x.hardware,'Vendor wrapper: '+(x.wrapperOK?'PASS':'FAIL'),'Payload byte-sum: '+x.actual.toString(16)+' expected '+x.expected.toString(16),x.sha256?'SHA-256: '+x.sha256:'','Inner image validation: NOT VERIFIED'].filter(Boolean).join('\n');record('FIRMWARE_INSPECTED',{...x});
+ }catch(e){if(gen!==firmwareGeneration)return;$('firmwareInfo').textContent=e.message}if(gen!==firmwareGeneration)return;$('fwOffset').value='0000';renderFirmwareHex();compareFirmwareHash();compareFirmware();
 }
 async function captureRaw(){
  if(!ready()||active||running||live||settingBusy||rawRunning)return;
@@ -726,6 +771,109 @@ async function captureRaw(){
  finally{try{if(ready())await runRequest('Stop raw sensor stream','uart',uart(0xa1,[2]),null,'raw')}catch(e){record('ERROR',{message:e.message})}rawRunning=false;settingBusy=false;ui();}
 }
 async function stopRaw(){if(rawRunning){if(active?.name==='Raw sensor stream')finish('Stopped early');return;}if(!ready()||settingBusy||active||running||live)return;settingBusy=true;ui();try{const r=await runRequest('Stop raw sensor stream','uart',uart(0xa1,[2]),null,'raw');$('rawStatus').textContent='Stop sent; check ring.',setCheck('rawStop','warn',r.result)}catch(e){note(e.message)}finally{settingBusy=false;ui()}}
+// QRing 1.0.1.191: request/response forms independently checked in classes2.dex.
+function qrPage(){const n=Number($('qPage').value);if($('qPage').value===''||!Number.isInteger(n)||n<0||n>255)throw Error('Enter a page index 0–255.');return n}
+function qrBulkReadAllowed(b){
+ if(b.length<7||b[0]!==0xbc)return false;
+ const p=Array.from(b.slice(6));if((b[2]|b[3]<<8)!==p.length||crc16modbus(p)!==(b[4]|b[5]<<8))return false;
+ const c=b[1];return [0x75,0x5f,0x77].includes(c)?p.length===2&&p[0]<=31:
+ c===0x2a?p.length===1&&(p[0]<=31||p[0]===255):
+ c===0x27?p.length===2&&[0,255].includes(p[0])&&p[1]===1:
+ [0x28,0x49].includes(c)&&p.length===1&&p[0]===255;
+}
+function qrBatteryReply(frames){const b=frames.find(b=>isValidUart(b)&&b[0]===0x76&&[0,1].includes(b[1])&&[0,1].includes(b[2]));return b?b[2]:null}
+function qrHrvReply(frames){const b=frames.find(b=>isValidUart(b)&&b[0]===0x38&&b[1]===1&&[0,1].includes(b[2]));return b?{flag:b[2],support:b[3]===0x0a,minutes:[0,0x60].includes(b[4])?60:b[4]}:null}
+function qrCapabilityReply(b){if(!isValidUart(b)||b[0]!==0x3c)return null;return {skin:!!(b[4]&1),rt11:!!(b[5]&0x20),oxygen:!!(b[8]&4),hr:!!(b[8]&8),tempModify:!!(b[8]&0x80),temp:!!(b[9]&0x80)}}
+function qrHrvPacket(flag,mins){return uart(0x38,[2,flag,0x0a,mins===60?0x60:mins,0,0,0])}
+function qrWriteAllowed(ch,b){return ch==='uart'&&([0,1].some(f=>same(b,uart(0x76,[1,f])))||[0,1].some(f=>[10,15,30,60].some(m=>same(b,qrHrvPacket(f,m)))))}
+function qrRender(){
+ $('qBatteryStatus').textContent=qrBattery===null?'No recognized state. Read first; the actual saving effects are unknown.':'Ring reported '+(qrBattery?'ON':'OFF')+' · actual effects unverified.';
+ if(qrHrv){$('qHrvFlag').value=String(qrHrv.flag);if(!Array.from($('qHrvMinutes').options).some(o=>Number(o.value)===qrHrv.minutes)){const o=document.createElement('option');o.value=String(qrHrv.minutes);o.textContent=qrHrv.minutes+' min (reported; not an approved write choice)';o.disabled=true;$('qHrvMinutes').append(o)}$('qHrvMinutes').value=String(qrHrv.minutes)}
+ $('qHrvStatus').textContent=qrHrv?'Monitoring '+(qrHrv.flag?'ON':'OFF')+' · '+(qrHrv.support?qrHrv.minutes+' min; interval advertised':'independent interval not advertised'):'Read first; write requires the 0A interval-support marker.';
+ $('qCapsStatus').textContent=qrCaps?Object.entries({RT11:qrCaps.rt11,'Skin temperature':qrCaps.skin,'Interval heart rate':qrCaps.hr,'Interval oxygen':qrCaps.oxygen,'Interval temperature':qrCaps.temp,'Temperature interval modification':qrCaps.tempModify}).map(([k,v])=>k+': '+(v?'YES':'NO')).join('\n'):'Read capabilities first; optional history tests are gated.';
+}
+function qrUi(connected,locked){
+ const enabled=connected&&!locked,bulk=enabled&&!!channels.bulk;
+ for(const id of ['qBatteryRead','qHrvRead','qCaps'])$(id).disabled=!enabled;
+ for(const id of ['qBatteryOn','qBatteryOff'])$(id).disabled=!enabled||qrBattery===null;
+ for(const id of ['qHrvFlag','qHrvMinutes','qHrvApply'])$(id).disabled=!enabled||!qrHrv?.support;
+ for(const id of ['qOxyDay','qSleepRecent','qSleepAll','qManualHr','qManualOxy'])$(id).disabled=!bulk;
+ for(const [id,cap] of [['qHrPage','hr'],['qOxyPage','oxygen'],['qTempPage','temp']])$(id).disabled=!bulk||qrCaps?.[cap]!==true;
+ $('qPage').disabled=locked;
+}
+async function qrChangeBattery(flag){
+ if(!ready()||active||running||live||settingBusy)return;
+ if(flag!==null&&qrBattery===null)return;
+ settingBusy=true;ui();
+ try{
+  const before=await runRequest('Battery saving (read)','uart',uart(0x76,[0]),null);
+  qrBattery=qrBatteryReply(before.frames);qrRender();
+  if(flag===null||qrBattery===null)return;
+  if(qrBattery===flag){setCheck('qBatteryWrite','warn','Already in requested state');return}
+  if(!confirm('Change battery saving to '+(flag?'ON':'OFF')+'? Actual effects on this ring are unknown.'))return;
+  await runRequest('Battery saving (write)','uart',uart(0x76,[1,flag]),null,'qring');
+  const r=await runRequest('Battery saving (read)','uart',uart(0x76,[0]),null);qrBattery=qrBatteryReply(r.frames);qrRender();setCheck('qBatteryWrite',qrBattery===flag?'pass':'warn',qrBattery===flag?'Read-back matched':'Not confirmed');
+ }catch(e){setCheck('qBatteryWrite','fail',e.message);$('qBatteryStatus').textContent=e.message}finally{settingBusy=false;ui()}
+}
+async function qrChangeHrv(write){
+ if(!ready()||active||running||live||settingBusy)return;
+ const flag=Number($('qHrvFlag').value),mins=Number($('qHrvMinutes').value);
+ if(write&&(!qrHrv?.support||![0,1].includes(flag)||![10,15,30,60].includes(mins)))return;
+ settingBusy=true;ui();
+ try{
+  const r=await runRequest('HRV settings (read)','uart',uart(0x38,[1]),null);qrHrv=qrHrvReply(r.frames);qrRender();
+  if(!write||!qrHrv?.support)return;
+  if(qrHrv.flag===flag&&qrHrv.minutes===mins){setCheck('qHrvWrite','warn','Already in requested state');return}
+  if(!confirm('Set automatic HRV monitoring '+(flag?'ON':'OFF')+' at '+mins+' minutes? Short intervals may use more power.'))return;
+  await runRequest('HRV extended configuration (write)','uart',qrHrvPacket(flag,mins),null,'qring');
+  const after=await runRequest('HRV settings (read)','uart',uart(0x38,[1]),null);qrHrv=qrHrvReply(after.frames);qrRender();
+  const ok=qrHrv?.support&&qrHrv.flag===flag&&qrHrv.minutes===mins;setCheck('qHrvWrite',ok?'pass':'warn',ok?'Read-back matched':'Not confirmed');
+ }catch(e){setCheck('qHrvWrite','fail',e.message);$('qHrvStatus').textContent=e.message}finally{settingBusy=false;ui()}
+}
+$('qBatteryRead').onclick=()=>qrChangeBattery(null);$('qBatteryOn').onclick=()=>qrChangeBattery(1);$('qBatteryOff').onclick=()=>qrChangeBattery(0);
+$('qHrvRead').onclick=()=>qrChangeHrv(false);$('qHrvApply').onclick=()=>qrChangeHrv(true);$('qCaps').onclick=()=>runPreset('capabilities');
+for(const id of ['qHrPage','qOxyPage','qTempPage','qOxyDay','qSleepRecent','qSleepAll','qManualHr','qManualOxy'])$(id).onclick=()=>runPreset(id);
+function renderFirmwareHex(){
+ const b=firmwareBytes,pre=$('fwHex');$('fwPrevious').disabled=$('fwNext').disabled=true;
+ if(!b){pre.textContent='Select a firmware BIN to view bytes.';return}
+ const raw=$('fwOffset').value.trim().replace(/^0x/i,''),offset=parseInt(raw,16),length=Number($('fwLength').value);
+ if(!/^[0-9a-f]+$/i.test(raw)||!Number.isSafeInteger(offset)||offset>=b.length){pre.textContent='Enter a valid offset between 0 and '+(b.length-1).toString(16).toUpperCase()+'.';return}
+ const lines=[];for(let i=offset;i<Math.min(offset+length,b.length);i+=16){const chunk=b.slice(i,Math.min(i+16,offset+length));lines.push(i.toString(16).toUpperCase().padStart(8,'0')+'  '+fmt(chunk).padEnd(47)+'  '+Array.from(chunk,x=>x>=32&&x<=126?String.fromCharCode(x):'.').join(''))}
+ pre.textContent=lines.join('\n');$('fwPrevious').disabled=offset===0;$('fwNext').disabled=offset+length>=b.length;
+}
+function moveFirmwareHex(direction){const off=parseInt($('fwOffset').value,16),step=Number($('fwLength').value);if(firmwareBytes&&Number.isFinite(off)){$('fwOffset').value=Math.max(0,Math.min(firmwareBytes.length-1,off+direction*step)).toString(16).toUpperCase();renderFirmwareHex()}}
+function compareFirmwareHash(){const expected=$('fwExpected').value.trim().toLowerCase(),actual=firmwareInfo?.sha256;$('fwHashMatch').textContent=!expected?'No expected hash supplied.':!(/^[a-f0-9]{64}$/.test(expected))?'Invalid SHA-256; enter 64 hex characters.':!actual?'No computed SHA-256 available.':expected===actual?'SHA-256 MATCH · integrity only, not compatibility':'SHA-256 MISMATCH · do not use this image';}
+$('fwOffset').oninput=renderFirmwareHex;$('fwLength').onchange=renderFirmwareHex;$('fwPrevious').onclick=()=>moveFirmwareHex(-1);$('fwNext').onclick=()=>moveFirmwareHex(1);$('fwExpected').oninput=compareFirmwareHash;
+const otaNames={1:'Start',2:'Image metadata',3:'Data block',4:'Verify',5:'Finish / release'},otaStatuses={0:'OK',1:'Data size error',2:'Data content error',3:'Command status error',4:'Command format error',5:'Internal error',6:'Low battery'};
+function inspectOtaBytes(data,dir){
+ const lines=[];let i=0;
+ while(i<data.length){
+  if(data[i]!==0xbc){lines.push('Offset '+i+': unexpected byte before BC header; stopped.');break}
+  if(i+6>data.length){lines.push('Offset '+i+': incomplete header ('+(data.length-i)+' bytes).');break}
+  const action=data[i+1],len=data[i+2]|data[i+3]<<8,expected=data[i+4]|data[i+5]<<8;
+  if(i+6+len>data.length){lines.push('BC '+fmt([action])+': incomplete payload ('+(data.length-i-6)+'/'+len+' bytes).');break}
+  const payload=data.slice(i+6,i+6+len),crc=crc16modbus(payload),ok=crc===expected;
+  let line=dir.toUpperCase()+' BC '+fmt([action])+' · '+(otaNames[action]||'Non-OTA bulk action')+' · '+len+' byte(s) · CRC '+(ok?'PASS':'FAIL (expected '+expected.toString(16).padStart(4,'0')+', computed '+crc.toString(16).padStart(4,'0')+')');
+  if(otaNames[action]&&dir==='rx'&&ok&&payload.length)line+=' · status '+fmt([payload[0]])+' ('+(otaStatuses[payload[0]]||'Unknown')+')';
+  if(otaNames[action]&&dir==='tx')line+=' · captured request only';
+  lines.push(line);i+=6+len;
+ }
+ return lines.length?lines:['No data'];
+}
+function inspectOtaEvents(events){
+ // Assemble adjacent bulk fragments by direction; never infer OTA success or send.
+ const groups=[];let current=null;
+ for(const e of events){if(e.channel!=='bulk'||!['TX','RX'].includes(e.event)||!Array.isArray(e.bytes)||!e.bytes.length||!e.bytes.every(n=>Number.isInteger(n)&&n>=0&&n<=255))continue;
+  if(current&&current.dir===e.event.toLowerCase()&&current.bytes.length<current.needed){current.bytes.push(...e.bytes);if(current.bytes.length>=6)current.needed=6+(current.bytes[2]|current.bytes[3]<<8);continue}
+  if(e.bytes[0]!==0xbc||!otaNames[e.bytes[1]]){current=null;continue}
+  current={dir:e.event.toLowerCase(),bytes:e.bytes.slice(),needed:e.bytes.length>=6?6+(e.bytes[2]|e.bytes[3]<<8):6};groups.push(current);
+ }
+ const lines=groups.flatMap(g=>inspectOtaBytes(g.bytes,g.dir));return lines.length?lines:['No BC 01–05 OTA packets recognized in this capture.'];
+}
+$('otaDecode').onclick=()=>{try{const b=parseHex($('otaHex').value);if(b.length>4*1024*1024)throw Error('Capture too large; paste smaller chunks.');$('otaResult').textContent=inspectOtaBytes(b,$('otaDirection').value).join('\n')}catch(e){$('otaResult').textContent=e.message}};
+$('otaCurrent').onclick=()=>$('otaResult').textContent=inspectOtaEvents(logs).join('\n');
+$('otaImport').onclick=()=>$('otaFile').click();$('otaFile').onchange=async()=>{try{const f=$('otaFile').files[0];if(!f)return;if(f.size>16*1024*1024)throw Error('Capture exceeds 16 MB');const p=JSON.parse(await f.text());if(!Array.isArray(p.events))throw Error('Expected a capture with an events array.');$('otaResult').textContent=inspectOtaEvents(p.events).join('\n')}catch(e){$('otaResult').textContent=e.message}finally{$('otaFile').value=''}};
+
 $('readDeviceInfo').onclick=readDeviceInfo;$('firmwareFile').onchange=selectFirmware;$('rawStart').onclick=captureRaw;$('rawStop').onclick=stopRaw;
 
 $('connect').onclick=connect;
@@ -751,7 +899,7 @@ $('export').onclick=()=>{
 renderCommandTable();
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>runPreset(b.dataset.preset));
 let yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);$('date').value=localDate(yesterday);$('date').max=localDate(new Date());selectedDate();$('hex').value=fmt(uart(3));
-record('INFO',{message:'V7: PulseLoop 2.13.0 (97) Colmi encoder, corrected 6A stop, additional history and settings, manual-only sport commands. GATT device information and local BIN inspection. No automatic firmware upload. Green means plausible, not clinical validation.'});
+record('INFO',{message:'V8: QRing 1.0.1.191 commands, capability-gated history, battery saving and HRV read-back, offline firmware and OTA packet debugger. No OTA transmission. Green means plausible, not clinical validation.'});
 displayPreview();
 if(!supported())note('Bluetooth unavailable: open in Android Chrome.');
 ui();
