@@ -1,5 +1,7 @@
-# Smart Ring (R11) — V16
+# Smart Ring (R11) V17
 
-By Newson's Electronics. Experimental HTML/Web Bluetooth companion for R11C. Android Chrome: open the HTTPS app; connect the ring, select Sync data, or import exported PulseLoop JSON measurements. The root tester remains separate. Browser storage only; no automatic cloud upload. Physical BLE and local coach need testing.
+Android Chrome Web Bluetooth app for the R11C-compatible ring. Open the published HTTPS URL, connect your ring, and use the Install App option in Settings (or Chrome's menu). On reopening, the app attempts to reconnect to a previously authorized device and sync recorded history. Manual connection remains available. If firmware information is unavailable after an update, disconnect and reconnect to grant the device-information service permission.
 
-UI, wording and protocol adapted from [PulseLoopAndroid v2.13.0+97](https://github.com/foureight84/PulseLoopAndroid/tree/v2.13.0%2B97), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); modified for HTML/PWA, R11 display settings and baselines. R11 icon adapted from upstream ring artwork. Roboto under OFL, license embedded. Not a medical device.
+V17 adds battery and firmware reads, battery history, discharge estimates and inferred charging sessions, source-backed monitoring controls, spot measurements, local profile, nutrition log, activity recording, goal sliders and long-press card reordering. Battery and health history remain in the browser, and export is JSON. Charging duration is estimated between sampled battery increases, not measured charger-on time. The day/night scheduler requires an open connected app; Web Bluetooth cannot guarantee background operation. Monitoring writes are only initiated by the user or an explicitly enabled foreground scheduler. Hardware testing on an actual R11C remains necessary.
+
+UI and protocol reference: [PulseLoopAndroid](https://github.com/foureight84/PulseLoopAndroid), v2.13.0+97, CC BY 4.0. Ring artwork from upstream. Roboto fonts under OFL. Newson's Electronics adaptation.
