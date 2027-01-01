@@ -4,7 +4,7 @@ Newson's Electronics — health tracking and Bluetooth LE reverse-engineering to
 
 - **Health app V18:** [Open the app](https://newsonselectronics.github.io/Smart-Ring/). The homepage redirects to the existing installable PWA at `app/`, preserving its settings and installed shortcut.
 - **Command tester V8:** [Open tester.html](https://newsonselectronics.github.io/Smart-Ring/tester.html). The tester remains a separate development tool.
-- **Android V4 test APK:** [Download Smart Ring R11 V4](https://github.com/NewsonsElectronics/Smart-Ring/raw/refs/heads/main/android/Smart-Ring-R11-V4.apk) · [V4 source](android/Smart-Ring-R11-V4-Source.zip). Installs over V2/V3 using the same signing key; physical-ring testing pending. [Prior V3](android/Smart-Ring-R11-V3.apk).
+- **Android V5 test APK:** [Download Smart Ring R11 V5](https://github.com/NewsonsElectronics/Smart-Ring/raw/refs/heads/main/android/Smart-Ring-R11-V5.apk) · [V5 source](android/Smart-Ring-R11-V5-Source.zip). Install over V2–V4 to preserve local data. Updated vital measurements, sleep ranges, device picker, battery and frequency settings, and firmware metadata request diagnostics. Firmware requests may require a manufacturer session; physical-ring testing pending. [Prior V4](android/Smart-Ring-R11-V4.apk) · [V3](android/Smart-Ring-R11-V3.apk).
 - **Earlier native Android V1:** [Releases](https://github.com/NewsonsElectronics/Smart-Ring/releases) · [native source adaptation](native/README.md).
 
 Git history tracks approved revisions.
