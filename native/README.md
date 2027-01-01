@@ -1,0 +1,9 @@
+# Smart Ring (R11) native Android V1
+
+This native Android adaptation is separate from the HTML/PWA and tester. Upstream is PulseLoopAndroid by foureight84, tag `v2.13.0+97` / commit `d77a78c77fafed02593731e6817295481f5eb4ff`, credited under CC BY 4.0. Source license and upstream code are retained by the pinned checkout. The changes are in `native.patch`.
+
+Build with JDK 17, Android SDK 36 and Gradle wrapper: check out the pinned upstream commit, apply `git apply --binary /path/to/native.patch`, run `python -m pip install Pillow` and `python /path/to/generate-icons.py` from the upstream project, then run `./gradlew :app:assembleDebug :app:testDebugUnitTest --tests com.pulseloop.ring.R11DisplayPreferencesTest`. The universal debug APK is a separate package `com.newsonselectronics.smartringr11.debug`; do not replace the original PulseLoop installation. Debug APK is for testing and not a production signing identity.
+
+The patch adds R11C-only display read/write/readback confirmation (no fake success), the Device Information firmware revision in Settings, background sync frequency (15 min to 12 h, 30 min default), optional bounded once-daily temperature fallback while background sync is connected, charging-rise observation windows, source-backed monitoring setting verification, and Newson’s Electronics branding. Ollama remains local/configurable and does not embed private IPs or API keys. Core tracking is offline. Background work is best-effort; a missing ring, failed wearing detection, or Android battery limits can prevent a daily reading. A physical R11C test is still required, and the charging interval is an observation window rather than measured charger-on time.
+
+The GitHub Actions workflow builds and signs a debug APK with Android's debug signing key; the artifact must be downloaded after its build succeeds. Review the build log and SHA256 before installing.

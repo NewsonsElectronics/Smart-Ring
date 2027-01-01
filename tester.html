@@ -1,0 +1,759 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>R11C Command Tester V7</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0d1117;color:#ebeff5;font:14px system-ui,sans-serif}main{max-width:660px;padding:15px 13px 30px;margin:auto}h1{font-size:26px;margin:0 0 6px}h2{font-size:17px;margin:0 0 10px}p{color:#9da9b9;margin:5px 0;line-height:1.4}.card{border:1px solid #293345;background:#171d26;border-radius:15px;padding:13px;margin:11px 0}.row{display:flex;gap:8px;align-items:center;justify-content:space-between}.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}button,select,input,textarea{font:inherit;color:inherit}button{border:1px solid #3a4759;border-radius:10px;background:#242d3d;min-height:43px;padding:7px 10px;cursor:pointer;touch-action:manipulation}button:disabled{opacity:.44;cursor:default}.primary{background:#55b8f5;color:#072338;font-weight:750;border:0}button small{display:block;font-size:11px;color:#b9c7d6}input,select,textarea{width:100%;border:1px solid #3a4759;background:#111720;border-radius:9px;padding:9px}textarea{min-height:79px;font:13px monospace;resize:vertical}pre{font:11px/1.45 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:460px;overflow:auto;background:#10151e;border-radius:9px;padding:9px;margin:8px 0;color:#cee2eb;touch-action:pan-y}.ok{color:#62d6ac}.muted{color:#a9b4c3;font-size:11px}.sticky{position:sticky;top:0;z-index:2;background:#171d26;border-radius:0 0 13px 13px;box-shadow:0 2px 12px #0b101b;padding:10px 13px;margin:0 -13px 10px}.sticky .row strong{font-size:15px}.test-result{border-top:1px solid #293345;padding:8px 0}.test-result:first-child{border:0}.result-title{font-weight:650}.result-text{font-size:12px;color:#b2bdcb;margin-top:3px}.good{color:#62d6ac}.warn{color:#f6ca75}.bad{color:#ff9b9b}.status{font-size:12px;margin-top:6px;color:#84cfff}a{color:#84cfff}.small{font-size:12px}label{font-size:12px;color:#b2bdcb}#date{width:auto;max-width:155px}.row button{flex:1}#status{color:#a8c9dc}
+.cmd-table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}.cmd-table th,.cmd-table td{padding:8px 4px;border-bottom:1px solid #293345;text-align:left;vertical-align:middle;overflow-wrap:anywhere}.cmd-table th:nth-child(1){width:20%}.cmd-table th:nth-child(3){width:25%}.cmd-table th:nth-child(4){width:25%}.cmd-table td button{width:100%;min-height:34px;font-size:12px;padding:5px 3px}.cmd-table code{font-size:11px;color:#a6d7f9}.signal{display:inline-block;width:10px;height:10px;border-radius:50%;background:#708095;margin:0 4px 0 0;vertical-align:middle}.signal.pass{background:#57e49c;box-shadow:0 0 7px #57e49766}.signal.warn{background:#f4bb4e}.signal.fail{background:#ff7777}.signal.busy{background:#6ac7fd}.cmd-result{font-size:10px;color:#a9b4c3;display:block;line-height:1.3;margin-top:4px}.cmd-table tr:nth-child(even){background:#11172050}.cmd-table small{display:block;color:#a9b4c3;font-size:10px}.cmd-table .ref td{opacity:.8}.legend{display:flex;flex-wrap:wrap;gap:9px;font-size:11px;margin:8px 0}.cmd-error{color:#f6ca75}
+</style></head><body><main>
+<h1>R11C Command Tester V7</h1><p>Command verification checklist · device information · firmware inspection</p>
+<div class="sticky"><div class="row"><strong id="connection">Disconnected</strong><span id="battery">—</span></div><div class="row" style="margin-top:7px"><button id="connect" class="primary">Connect ring</button><button id="disconnect" disabled>Disconnect</button></div><div id="status" role="status" class="status">Ready</div></div>
+<section class="card" id="firmwareCard"><h2>Device information &amp; firmware</h2>
+<div class="grid"><button id="readDeviceInfo" class="primary" disabled>Read device information</button><label>Choose firmware (.bin)<input id="firmwareFile" type="file" accept=".bin,application/octet-stream"></label></div>
+<pre id="deviceInfo">Connect to read model, hardware, firmware and software versions.</pre><pre id="firmwareInfo">No firmware selected. File inspection is local.</pre><p id="firmwareMatch" class="muted">No comparison yet.</p>
+<details><summary>OTA upload protocol (not enabled)</summary><p class="small">Firmware analysis found BC 01 start, BC 02 image metadata, BC 03 numbered data blocks, BC 04 validate, BC 05 finish/restart. The file picker checks the vendor wrapper, not the inner bootloader integrity. Firmware upload remains disabled until hardware and recovery are verified. Never flash the experimental counter image just because the wrapper checks pass.</p></details></section>
+<section class="card" id="rawCard"><h2>Raw sensor streaming</h2><div class="row"><button id="rawStart" disabled>Capture 10 seconds</button><button id="rawStop" disabled>Stop streaming</button></div><p id="rawStatus" class="muted">Experimental A1 stream, based on the supplied firmware and related devices. Keep this page open until stop is sent. All frames are logged.</p></section>
+<section class="card" id="liveCard"><h2>Quick tests</h2><p>Choose the history date below. Live stress uses the ring's current measurement.</p><div class="grid"><button id="quickHR" disabled>Heart-rate history</button><button id="quickStress" disabled>Stress history</button><button id="liveStress" class="primary" disabled>Run live stress test</button></div><p id="liveStatus" role="status">Live stress command confirmed by Ben on R11C. No test running.</p><div id="liveValue" class="result-title"></div><p class="muted">Wear the ring normally. Live testing stops on request or after 60 seconds. Candidate measurements are not yet validated.</p></section>
+<section class="card" id="temperatureCard"><h2>Temperature test</h2>
+<p class="muted">Your V4 returned an empty, CRC-valid temperature history. This tests whether enabling monitoring produces real readings. The R11C sensor is not yet confirmed.</p>
+<div class="grid" style="margin:8px 0"><button id="readTemp" disabled>Read setting</button><button id="enableTemp" class="primary" disabled>Enable monitoring</button><button id="disableTemp" disabled>Disable monitoring</button><button id="readTempHistory" disabled>Read temperature history</button></div>
+<p id="tempStatus" role="status">Not tested. Read the setting before changing it.</p><p class="muted">Enable is reversible; after read-back, wear the ring normally and re-read after 30–60 minutes. Related rings record half-hour values. If recorded, this is the ring sensor's temperature, not a clinical thermometer. Latest capture remained empty after 11 hours.</p></section>
+<section class="card" id="numberCard"><h2>Display number investigation</h2>
+<p class="muted">No custom-digit write is documented. The safe documented write is synchronizing the real local clock. Do not set a fake clock or overwrite health values to display a number.</p>
+<div class="grid"><button id="syncClock" disabled>Sync actual clock</button><button id="clockSeen" disabled>Clock correct on ring</button></div><p id="clockStatus" role="status">Only writes the phone/computer's current local time, after confirmation. Check the ring's clock page.</p>
+<h2 style="margin-top:14px">Counter / display capture</h2><p>Open the ring's likes/praise counter, note the number, tap it once, and record the new number. This listens for notifications; it sends nothing.</p>
+<div class="grid"><label>Before<input id="counterBefore" type="number" min="0" max="999999" placeholder="e.g. 12"></label><label>After<input id="counterAfter" type="number" min="0" max="999999" placeholder="e.g. 13"></label></div><div class="grid" style="margin-top:8px"><button id="counterStart" disabled>Mark before tap</button><button id="counterEnd" disabled>Mark after tap</button></div><p id="counterStatus" role="status">Not started. Export the capture after the experiment.</p></section>
+<section class="card"><div class="row"><h2>Test commands</h2><p class="muted">PulseLoop Android 2.13.0 (97) Colmi command reference. Source: <a href="https://github.com/foureight84/PulseLoopAndroid/tree/v2.13.0%2B97">PulseLoopAndroid</a>, CC BY 4.0. Commands adapted to this tester; physical confirmation remains separate.</p><label>Date <input id="date" type="date"></label></div><p class="muted" id="dateLabel"></p><div class="row" style="margin:10px 0"><button id="runAll" class="primary" disabled>Run all</button><button id="stop" disabled>Stop after current</button></div><div class="row" style="margin-bottom:8px"><button id="runNext" disabled>Verify histories</button><button id="runCompare" disabled>Compare 2 dates</button></div><div id="presets" hidden></div><div class="legend"><span><i class="signal pass"></i>Plausible</span><span><i class="signal warn"></i>Check / incomplete</span><span><i class="signal fail"></i>Failed</span><span><i class="signal"></i>Not tested</span></div>
+<p class="muted" id="checkSummary">0 tests completed</p>
+<table class="cmd-table"><thead><tr><th>Command</th><th>Function</th><th>Test</th><th>Result</th></tr></thead><tbody id="commandRows"></tbody></table>
+<details style="margin-top:10px"><summary>Other commands (reference only)</summary><p class="muted">Unknown payloads, notifications, unimplemented settings and disruptive commands are not sent by the scanner.</p><table class="cmd-table"><thead><tr><th>Command</th><th>Function</th><th>Test</th><th>Result</th></tr></thead><tbody id="referenceRows"></tbody></table></details>
+<p class="muted">Green means a structurally plausible response or an observed hardware change, not clinical accuracy. Amber means a response needs checking, or no data exists for the selected date. Export log to retain all test results.</p>
+<p class="muted">Prior R11C capture verified battery, display controls, clock sync, register ID and raw temperature access; live HR/SpO₂/HRV/stress produced plausible readings. PulseLoop-based variants are source-backed but not individually hardware-verified. The 6A stop is verified for SpO₂; never use 69 xx 04. The supported-features response decides whether interval temperature is appropriate. Prepared sport/legacy commands require a separate manual Send; always send the matching stop. No destructive commands run automatically.</p></section>
+<section class="card" id="intervalCard"><h2>Heart-rate interval</h2><p id="intervalStatus" role="status">Read the current setting before changing it.</p><div class="row"><button id="readInterval" disabled>Read interval</button><select id="interval" aria-label="New heart-rate measurement interval"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60" selected>60 minutes</option><option value="120">120 minutes</option></select><button id="applyInterval" class="primary" disabled>Apply</button></div><p class="muted">Experimental write for the R11C. Preserves the current logging enabled/disabled flag; automatically reads back the setting. Shorter intervals may reduce battery life. No write occurs until you confirm Apply.</p></section>
+<section class="card" id="displayCard"><h2>Display settings</h2>
+<p class="muted">Experimental R11C test, based on the related Yawell/Colmi display command (0x05). Applying sends all settings below together. No automatic write or confirmed read-back; check the ring itself.</p>
+<div class="grid" style="margin:10px 0">
+<label>Display<select id="displayEnabled"><option value="1">Enabled</option><option value="2">Disabled</option></select></label>
+<label>Hand / orientation<select id="displayHand"><option value="1">Left</option><option value="2">Right</option></select></label>
+<label>Brightness<select id="displayBrightness"><option value="1">1 · Lowest</option><option value="2">2 · Low</option><option value="3" selected>3 · Medium</option><option value="4">4 · High</option><option value="5">5 · Highest</option></select></label>
+<label>Availability<select id="displayAllDay"><option value="2">All day</option><option value="1">Scheduled</option></select></label>
+<label>Start<input id="displayStart" type="time" value="07:00" required></label>
+<label>End<input id="displayEnd" type="time" value="22:00" required></label>
+</div>
+<p class="muted">All day means eligible to light up, not necessarily continuously illuminated. Touch the ring to check whether the time display / orientation changed.</p>
+<pre id="displayHex" aria-label="Display settings packet"></pre>
+<button id="applyDisplay" class="primary" style="width:100%" disabled>Apply display settings</button>
+<p id="displayStatus" role="status">Connect to test. Settings shown are test choices, not values read from the ring.</p>
+<div class="grid" style="margin-top:10px"><button id="displayWorked" disabled>Observed change</button><button id="displayNoChange" disabled>No visible change</button></div>
+<label for="displayNote" style="display:block;margin-top:8px">Optional test note</label><input id="displayNote" type="text" placeholder="e.g. Right-hand digits flipped">
+<p class="muted">Test feedback is included in your exported JSON log.</p>
+</section>
+<section class="card"><h2>Latest decoded results</h2><p class="muted">Zero samples are treated as missing, not as measurements. History timestamps and units are provisional until checked against the original ring app.</p><div id="results"><p>No live results yet. Import a capture or connect and test.</p></div><div class="row" style="margin-top:10px"><button id="importButton">Import capture (.json)</button><button id="clearResults">Clear results</button></div><input id="importCapture" type="file" accept=".json,application/json" hidden><p class="muted">Imported captures stay local and are not transmitted to the ring. Raw sleep and oxygen payloads are shown until their framing is verified.</p></section>
+<section class="card"><h2>Manual command</h2><label for="channel">Channel</label><select id="channel"><option value="uart">UART · 16 bytes</option><option value="bulk">Big data · variable frame</option></select><textarea id="hex" autocapitalize="off" spellcheck="false" placeholder="03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03"></textarea><div class="row"><button id="checksum">Pad / checksum</button><button id="send" class="primary" disabled>Send command</button></div><p class="muted">Manual research mode: any valid hex command, including undocumented commands, after confirmation. UART pads short commands and checks the additive checksum; bulk sends the exact supplied bytes. Unknown commands may reset, erase, change settings or damage the ring. Never use Run all for experimental writes. All notifications are logged.</p></section>
+<section class="card"><div class="row"><h2>Raw packet log</h2><span class="muted" id="count">0 events</span></div><div class="row"><button id="export" class="primary">Export log (.json)</button><button id="clear">Clear</button></div><pre id="log" aria-label="Raw Bluetooth packet log"></pre><p class="muted">All received bytes, channel, timestamp, request ID, and requested date are included locally in the export. Share the log only if you want it analysed.</p></section>
+<details class="card"><summary>Protocol guide &amp; references</summary>
+<h2 style="margin-top:12px">How communication works</h2>
+<p><strong>BLE services:</strong> connect via Bluetooth Low Energy GATT. Write a command to a characteristic; the ring responds through notifications. UART and bulk channels are separate. Device Information (180A) uses standard read-only characteristics.</p>
+<pre>UART service: 6e40fff0-b5a3-f393-e0a9-e50e24dcca9e
+Write: 6e400002-b5a3-f393-e0a9-e50e24dcca9e
+Notify: 6e400003-b5a3-f393-e0a9-e50e24dcca9e
+Bulk service: de5bf728-d711-4e47-af26-65e3012a5dc7
+Write: de5bf72a-d711-4e47-af26-65e3012a5dc7
+Notify: de5bf729-d711-4e47-af26-65e3012a5dc7</pre>
+<h2>UART: fixed 16-byte frames</h2><pre>Byte 0      Command ID
+Bytes 1–14  Parameters or zero padding
+Byte 15     Sum of bytes 0–14 modulo 256
+
+Battery request: 03 00 ... 00 03
+Battery response: 03 63 00 ... 00 66
+0x63 = 99 percent
+C7 register read: C7 01 0F 01 ... D8</pre>
+<h2>Bulk: variable-length frames</h2><pre>BC [type] [length LE16] [CRC16 LE] [payload]
+CRC16/MODBUS: init FFFF, polynomial A001.
+For example: BC 25 01 00 BF 40 00
+One payload byte 00 = no temperature records.
+A bulk frame can arrive across several notifications.</pre>
+<p class="small">LE means the low byte comes first. Many history layouts are provisional. An acknowledgement confirms communication, not sensor support or clinical accuracy. OTA uses types 01–05 on this same bulk channel; don't send manual OTA or flash writes until compatibility is established.</p>
+<p><a href="https://github.com/aimindseye/colmi-r02-firmware#official-qring-dfu-state-machine">QRing OTA research</a> · <a href="https://www.st.com/resource/en/datasheet/lis2dw12.pdf">LIS2DW12 temperature registers</a></p><p class="small">Related QRing devices; R11C-specific decoding is still experimental.</p><p><a href="https://github.com/tahnok/colmi_r02_client">Colmi client and packet format</a> · <a href="https://github.com/ngeorge15/smart-ring/blob/main/PROTOCOL.md">History and Big Data observations</a> · <a href="https://philipptheserver.com/posts/reverse-engineering-smart-ring-ble-protocol-clean-room/">Read-only capture findings</a> · <a href="https://github.com/orviwan/mcp-for-colmi-smartring/blob/master/docs/colmi_ble_protocol_spec.md">Alternate bulk framing and live sensor command candidate</a> · <a href="https://github.com/FedericoCacciari/gadgetbridge/blob/master/app/src/main/java/nodomain/freeyourgadget/gadgetbridge/service/devices/yawell/ring/YawellRingDeviceSupport.java">Yawell/Colmi display settings (0x05)</a></p></details>
+</main><script>
+
+'use strict';
+const $=id=>document.getElementById(id);
+const UUID={uart:{service:'6e40fff0-b5a3-f393-e0a9-e50e24dcca9e',rx:'6e400002-b5a3-f393-e0a9-e50e24dcca9e',tx:'6e400003-b5a3-f393-e0a9-e50e24dcca9e'},bulk:{service:'de5bf728-d711-4e47-af26-65e3012a5dc7',rx:'de5bf72a-d711-4e47-af26-65e3012a5dc7',tx:'de5bf729-d711-4e47-af26-65e3012a5dc7'}};
+const fmt=b=>Array.from(b,x=>x.toString(16).toUpperCase().padStart(2,'0')).join(' ');
+const sum=b=>Array.from(b).reduce((a,v)=>(a+v)&255,0);
+const pad=n=>String(n).padStart(2,'0');
+const localDate=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+function dateInfo(date){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('Select a valid date.');
+ let [y,m,d]=date.split('-').map(Number),local=new Date(y,m-1,d);
+ if(localDate(local)!==date)throw Error('Invalid date.');
+ let now=new Date(),utc=Date.UTC(y,m-1,d),todayUtc=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()),offset=(todayUtc-utc)/86400000;
+ if(offset<0||offset>31)throw Error('Select today or a date within the past 31 days.');
+ return{date,offset,localEpoch:Math.floor(local.valueOf()/1000),wallEpoch:Math.floor(utc/1000),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,utcOffsetMinutes:-local.getTimezoneOffset()};
+}
+function uart(cmd,data=[]){if(data.length>14)throw Error('Payload too long.');let b=new Uint8Array(16);b[0]=cmd;b.set(data,1);b[15]=sum(b.subarray(0,15));return b}
+function le32(n){let b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,n,true);return b}
+function bulkFrame(id,payload){const c=crc16modbus(payload);return Uint8Array.of(0xbc,id,payload.length&255,payload.length>>>8,c&255,c>>>8,...payload)}
+function bulk(id){return Uint8Array.of(0xbc,id,1,0,0xff,0x00,0xff)}
+function bulkAlt(id){return id===0x27?Uint8Array.of(0xbc,id,0,0,0xff,0xff,0xff):Uint8Array.of(0xbc,id,0,0,0xff,0xff)}
+function same(a,b){return a.length===b.length&&a.every((v,i)=>v===b[i])}
+function allZero(b,start){return b.slice(start,15).every(x=>x===0)}
+const DIS='0000180a-0000-1000-8000-00805f9b34fb';
+const disFields=[['Model','2a24'],['Hardware revision','2a27'],['Firmware revision','2a26'],['Software revision','2a28'],['Manufacturer','2a29']];
+let deviceInfo=null,firmwareInfo=null,rawRunning=false,rawStopRequested=false,intervalTempSupported=null;
+const tests=[
+ {id:'battery',name:'Battery',tag:'03',ch:'uart',build:()=>uart(3)},
+ {id:'hrLocal',name:'Heart rate · local midnight',tag:'15 + epoch',ch:'uart',build:d=>uart(0x15,le32(d.localEpoch))},
+ {id:'hrWall',name:'Heart rate · wall clock',tag:'15 + UTC-encoded midnight',ch:'uart',build:d=>uart(0x15,le32(d.wallEpoch))},
+ {id:'hrOffset',name:'Heart rate · day offset',tag:'15 + offset (alternate)',ch:'uart',build:d=>uart(0x15,[d.offset])},
+ {id:'hrv',name:'HRV history',tag:'39 + offset',ch:'uart',build:d=>uart(0x39,[d.offset])},
+ {id:'stress',name:'Stress history',tag:'37 + offset',ch:'uart',build:d=>uart(0x37,[d.offset])},
+ {id:'steps',name:'Activity history',tag:'43 + offset',ch:'uart',build:d=>uart(0x43,[d.offset,0x0f,0,0x5f,1])},
+ {id:'totals',name:'Today activity totals',tag:'48',ch:'uart',build:()=>uart(0x48)},
+ {id:'sleep',name:'Sleep history',tag:'BC 27',ch:'bulk',build:()=>bulk(0x27)},
+ {id:'spo2',name:'Blood oxygen history',tag:'BC 2A',ch:'bulk',build:()=>bulk(0x2a)},
+ {id:'sleepPulse',name:'Sleep history · PulseLoop',tag:'BC 27 02 00 81 80 FF 01',ch:'bulk',prior:'PulseLoop source',build:()=>bulkFrame(0x27,[255,1])},
+ {id:'tempPulse',name:'Temperature history · six days',tag:'BC 25 + 06',ch:'bulk',prior:'PulseLoop source',manualOnly:true,build:()=>bulkFrame(0x25,[6])},
+ {id:'tempInterval',name:'Interval temperature · day / packet 0',tag:'BC 77 + day + 00',ch:'bulk',prior:'PulseLoop · only if capability supported',manualOnly:true,build:d=>bulkFrame(0x77,[d.offset,0])},
+ {id:'sleepAlt',name:'Sleep · alternate',tag:'BC 27 alt',ch:'bulk',build:()=>bulkAlt(0x27)},
+ {id:'spoAlt',name:'SpO₂ · alternate',tag:'BC 2A alt',ch:'bulk',build:()=>bulkAlt(0x2a)},
+ {id:'hrSet',name:'HR settings (read)',tag:'16 01',ch:'uart',build:()=>uart(0x16,[1])},
+ {id:'spoSet',name:'SpO₂ settings (read)',tag:'2C 01',ch:'uart',build:()=>uart(0x2c,[1])},
+ {id:'stressSet',name:'Stress settings (read)',tag:'36 01',ch:'uart',build:()=>uart(0x36,[1])},
+ {id:'hrvSet',name:'HRV settings (read)',tag:'38 01',ch:'uart',build:()=>uart(0x38,[1])},
+ {id:'goals',name:'Activity goals (read)',tag:'21 01',ch:'uart',build:()=>uart(0x21,[1])},
+ {id:'tempSet',name:'Temperature settings (read)',tag:'3A 03 01',ch:'uart',build:()=>uart(0x3a,[3,1])},
+ {id:'touch',name:'Touch settings (read)',tag:'3B 01 00',ch:'uart',build:()=>uart(0x3b,[1,0])},
+ {id:'gesture',name:'Gesture settings (read)',tag:'3B 01 01',ch:'uart',build:()=>uart(0x3b,[1,1])},
+ {id:'touchSpecial',name:'Special touch settings (read)',tag:'3B 01 02',ch:'uart',build:()=>uart(0x3b,[1,2])},
+ {id:'capabilities',name:'Supported features (candidate)',tag:'3C',ch:'uart',build:()=>uart(0x3c)},
+ {id:'temperature',name:'Temperature history (candidate)',tag:'BC 25',ch:'bulk',build:()=>bulk(0x25)},
+ {id:'displayRead',name:'Display settings (read)',tag:'05 03',ch:'uart',build:()=>uart(5,[3])},
+ {id:'accelID',name:'Accelerometer ID',tag:'C7 01 0F 01',ch:'uart',manualOnly:true,build:()=>uart(0xc7,[1,0x0f,1])},
+ {id:'tempRaw8',name:'Raw temperature (8-bit candidate)',tag:'C7 01 26 01',ch:'uart',manualOnly:true,build:()=>uart(0xc7,[1,0x26,1])},
+ {id:'tempRaw12',name:'Raw temperature (12-bit candidate)',tag:'C7 01 0D 02',ch:'uart',manualOnly:true,build:()=>uart(0xc7,[1,0x0d,2])},
+ {id:'history7A',name:'Additional history (unknown format)',tag:'7A 01 00',ch:'uart',manualOnly:true,build:()=>uart(0x7a,[1,0])},
+ {id:'config7C',name:'12-byte configuration (read candidate)',tag:'7C 01',ch:'uart',manualOnly:true,build:()=>uart(0x7c,[1])}
+];
+// Guard exact read request shapes. New/undocumented command IDs and write actions are rejected.
+function readAllowed(ch,b){
+ if(ch==='bulk')return [bulk(0x25),bulk(0x27),bulk(0x2a),bulkAlt(0x27),bulkAlt(0x2a),bulkFrame(0x27,[255,1]),bulkFrame(0x25,[6]),...Array.from({length:32},(_,d)=>bulkFrame(0x77,[d,0]))].some(v=>same(b,v));
+ if(ch!=='uart'||b.length!==16||b[15]!==sum(b.subarray(0,15)))return false;
+ const c=b[0];
+ if([uart(5,[3]),uart(0xc7,[1,0x0f,1]),uart(0xc7,[1,0x26,1]),uart(0xc7,[1,0x0d,2]),uart(0x7a,[1,0]),uart(0x7c,[1])].some(v=>same(v,b)))return true;
+ if([3,0x48,0x3c].includes(c))return allZero(b,1);
+ if([0x16,0x21,0x2c,0x36,0x38].includes(c))return b[1]===1&&allZero(b,2);
+ if(c===0x3a)return b[1]===3&&b[2]===1&&allZero(b,3);
+ if(c===0x3b)return b[1]===1&&[0,1,2].includes(b[2])&&allZero(b,3);
+ if([0x37,0x39].includes(c))return b[1]<=31&&allZero(b,2);
+ if(c===0x43)return b[1]<=31&&b[2]===0x0f&&b[3]===0&&b[4]===0x5f&&b[5]===1&&allZero(b,6);
+ if(c===0x15){
+  if(!allZero(b,5))return false;
+  const v=new DataView(b.buffer,b.byteOffset,b.byteLength).getUint32(1,true);
+  if(v<=31)return true;
+  const now=Math.floor(Date.now()/1000);return v>=now-35*86400&&v<=now+86400;
+ }
+ return false;
+}
+function parseHex(input){
+ const cleaned=input.trim().replace(/0x/gi,'').replace(/[\s,:-]/g,'');
+ if(!cleaned||!/^(?:[a-f\d]{2})+$/i.test(cleaned))throw Error('Enter hexadecimal byte values, e.g. 03 00.');
+ return Uint8Array.from(cleaned.match(/../g),h=>parseInt(h,16));
+}
+function normalizeManual(input,ch,padIt){
+ let b=parseHex(input);
+ if(ch==='uart'&&padIt){if(b.length>16)throw Error('One UART request only, maximum 16 bytes.');const x=new Uint8Array(16);x.set(b.slice(0,15));x[15]=sum(x.subarray(0,15));b=x;}
+ if(ch==='uart'){if(b.length<16){const x=new Uint8Array(16);x.set(b);x[15]=sum(x.subarray(0,15));b=x;}if(b.length!==16||b[15]!==sum(b.subarray(0,15)))throw Error('UART requires 16 bytes and a correct checksum. Use Pad / checksum.');}
+ else if(ch==='bulk'){if(!b.length||b.length>512)throw Error('Send 1–512 exact bytes per manual BLE write.');}
+ else throw Error('Unknown channel.');
+ return b;
+}
+const resultMap=new Map();
+const checkMap=new Map();
+const liveKinds={1:{name:'Heart rate',unit:'bpm',min:30,max:240},3:{name:'Blood oxygen',unit:'%',min:70,max:100},8:{name:'Stress',unit:'/ 100',min:1,max:100},10:{name:'HRV',unit:'(units unverified)',min:1,max:255},11:{name:'Temperature',unit:'°C (candidate)',min:1,max:255}};
+const provenRows={battery:'Verified on R11C',hrWall:'Plausible data captured; PulseLoop uses wall-clock epoch',hrv:'Plausible data captured',stress:'Plausible data captured',steps:'Matching frames captured',sleep:'CRC-valid frames captured',spo2:'CRC-valid frames captured',displayRead:'Verified on R11C',accelID:'Verified register ID 44',tempRaw8:'Raw register read verified; units provisional',tempSet:'Read-back confirmed',capabilities:'Matching reply captured'};
+const controls=[
+ {id:'deviceInfo',tag:'GATT 180A',name:'Read hardware / firmware revisions',action:'Test'},
+ {id:'rawStream',tag:'A1 04 04',name:'Raw streaming candidate',action:'Test'},
+ {id:'rawStop',tag:'A1 02',name:'Stop raw streaming',action:'Stop',target:'rawCard'},
+ {id:'tempWrite',tag:'3A 03 02',name:'Temperature monitoring',action:'Settings',target:'temperatureCard'},
+ {id:'clockSync',tag:'01',name:'Sync actual clock',action:'Settings',target:'numberCard',prior:'Verified on R11C'},
+ {id:'counterProbe',tag:'Passive',name:'Counter/display capture',action:'Settings',target:'numberCard'},
+ {id:'display',tag:'05 04',name:'Display settings',action:'Settings',target:'displayCard',prior:'Confirmed earlier'},
+ {id:'hrWrite',tag:'16 02',name:'Change HR interval',action:'Settings',target:'intervalCard'},
+ {id:'live1',tag:'69 01 00',name:'Live heart rate',kind:1,action:'Test'},
+ {id:'live3',tag:'69 03 25',name:'Live oxygen',kind:3,action:'Test'},
+ {id:'live8',tag:'69 08 25',name:'Live stress',kind:8,action:'Test',prior:'Confirmed earlier'},
+ {id:'live10',tag:'69 0A 25',name:'Live HRV',kind:10,action:'Test'},
+ {id:'live11',tag:'69 0B 25',name:'Live temperature · PulseLoop',kind:11,action:'Test',prior:'Source-backed; not yet physically verified'},
+ {id:'liveStop',tag:'6A xx value 00',name:'Stop active measurement',action:'Stop',stop:true,prior:'6A 03 acknowledged on R11C'},
+ ...[1,3,8,10,11].map(k=>({id:'stop'+k,tag:'6A '+fmt([k])+' 00 00',name:'Stop '+liveKinds[k].name+' (if stuck)',action:'Stop',stopKind:k})),
+ ...[0x2c,0x36,0x38].flatMap((c,i)=>[1,0].map(flag=>({id:'pref'+c+'_'+flag,tag:fmt([c,2,flag]),name:['SpO₂','Stress','HRV'][i]+' monitoring '+(flag?'on':'off'),action:'Test',pref:[c,flag],prior:'PulseLoop write; read-back required'}))),
+ {id:'legacyHrStart',tag:'1E 01',name:'Legacy realtime HR start',action:'Prepare',manualBytes:[0x1e,1],prior:'PulseLoop; use 1E 02 to stop'},
+ {id:'legacyHrPoll',tag:'1E 03',name:'Legacy realtime HR continue',action:'Prepare',manualBytes:[0x1e,3],prior:'PulseLoop; keep test brief'},
+ {id:'legacyHrStop',tag:'1E 02',name:'Legacy realtime HR stop',action:'Prepare',manualBytes:[0x1e,2],prior:'PulseLoop'},
+ {id:'phoneName',tag:'04 02 0A 50 4C',name:'Phone name (PL)',action:'Prepare',manualBytes:[4,2,10,0x50,0x4c],prior:'PulseLoop initialization; changes setting'},
+ ...[4,7,8,9,10,22].flatMap((k,i)=>[1,2,3,4].map((st,j)=>({id:'sport'+k+'_'+st,tag:fmt([0x77,st,k]),name:['Walk','Run','Hike','Cycle','Other','Yoga'][i]+' · '+['Start','Pause','Resume','Stop'][j],action:'Prepare',manualBytes:[0x77,st,k],prior:'PulseLoop sport session; finish with matching stop'}))),
+ {id:'find',tag:'50 55 AA',name:'Find ring (green LED)',action:'Test'}
+];
+const refRows=[
+ ['?','Custom digit write','No verified command; passive counter test only'],
+ ['02','Camera remote','Mode change'],
+ ['04','Phone/app name','Configuration write'],
+ ['07 / 13','Other exercise requests','Unverified; PulseLoop uses 77 status type'],
+ ['77 / 78','Sport session / telemetry','77 controls; 78 is ring-initiated telemetry'],
+ ['BC 3E','Naps','Ring-initiated, not requested'],
+ ['14 / 0E / BC 47','Blood pressure / blood sugar','Not supported on Colmi/R11C; do not request'],
+ ['2F','Packet size','Passive response; no write needed'],
+ ['08 01','Power off','PulseLoop; disruptive, reference only'],
+ ['0A 02 00 units sex age height weight 78 5A 00','Profile / clock format','PulseLoop full profile write; may affect calibration, reference only'],
+ ['0F','Firmware-specific action','Manual only; hazardous'],
+ ['17','Personalization','Unverified payload'],
+ ['1A','Weather','Unverified payload'],
+ ['1C / 1D','Music','Unverified payload / event'],
+ ['1E','Continuous HR','Use live HR test instead'],
+ ['22','Find phone','Ring-initiated event'],
+ ['24 / 28','Alarm settings','Unverified payload'],
+ ['2F','Packet size','Passive response'],
+ ['32','Screen/avatar info','Unverified payload'],
+ ['44','Legacy sleep','Use BC 27 instead'],
+ ['6A','Realtime stop','Correct stop opcode; 69 xx 04 can actually start measurement'],
+ ['72','Push message','Unverified payload'],
+ ['73','Ring notifications','Passive response'],
+ ['77','Activity/GPS','Passive response'],
+ ['A1','Raw motion (some models)','Unverified payload'],
+ ['FF 66 66','Factory reset','PulseLoop; erases data, reference only']
+];
+function setCheck(id,state,detail){
+ if(!id)return;
+ const entry={id,state,detail,checkedAt:new Date().toISOString()};checkMap.set(id,entry);
+ if(state!=='busy')record('TEST_STATUS',entry);
+ const light=$('light_'+id),value=$('result_'+id);
+ if(light)light.className='signal '+state;
+ if(value)value.textContent=detail;
+ const done=[...checkMap.values()].filter(x=>x.state!=='busy');
+ $('checkSummary').textContent=done.length+' completed · '+done.filter(x=>x.state==='pass').length+' plausible · '+done.filter(x=>x.state==='warn').length+' check · '+done.filter(x=>x.state==='fail').length+' failed';
+}
+function renderCommandTable(){
+ const rows=[...tests.map(t=>({...t,action:'Test',prior:provenRows[t.id]||t.prior||''})),...controls];
+ $('commandRows').innerHTML=rows.map(t=>'<tr><td><code>'+t.tag+'</code></td><td>'+t.name+(t.prior?'<small>'+t.prior+'</small>':'')+'</td><td><button id="test_'+t.id+'" data-check="'+t.id+'" disabled>'+t.action+'</button></td><td><i class="signal" id="light_'+t.id+'"></i><span class="cmd-result" id="result_'+t.id+'">Not tested</span></td></tr>').join('');
+ $('referenceRows').innerHTML=refRows.map(t=>'<tr class="ref"><td><code>'+t[0]+'</code></td><td>'+t[1]+'</td><td><button disabled>Not sent</button></td><td><i class="signal"></i><span class="cmd-result">'+t[2]+'</span></td></tr>').join('');
+ for(const t of rows){
+  $('test_'+t.id).onclick=()=>{if(t.id==='deviceInfo')return readDeviceInfo();if(t.id==='rawStream')return captureRaw();if(t.target){$(t.target).scrollIntoView({behavior:'smooth',block:'start'});return}if(t.kind)return startLive(t.kind);if(t.stopKind)return stopKind(t.stopKind);if(t.pref)return testPref(t.pref[0],t.pref[1]);if(t.manualBytes)return prepareSource(t.manualBytes);if(t.stop)return stopLive();if(t.id==='find')return testFind();return runPreset(t.id)};
+ }
+}
+function triage(a,result){
+ if(result==='Write failed'||result==='Disconnected'||result==='No response')return ['fail',result];
+ const b=a.bytes,frames=a.frames;
+ if(!frames.length)return ['fail','No response'];
+ if(a.ch==='bulk'&&b[1]===0x25){
+  const v=decodeTemperature(frames);
+  return v.bad?['fail',v.detail]:v.samples.length?['pass',v.samples.length+' candidate temperature readings; CRC valid']:['warn',v.detail];
+ }
+ if(a.ch==='bulk'){
+  const f=frames.flat(),type=b[1];let pos=0,complete=0;
+  while(pos+6<=f.length&&f[pos]===0xbc&&f[pos+1]===type){const len=f[pos+2]+256*f[pos+3];if(pos+6+len>f.length)break;pos+=6+len;complete++;}
+  if(complete&&pos===f.length){let p=0;while(p<f.length){const len=f[p+2]+256*f[p+3],crc=f[p+4]+256*f[p+5];if(crc16modbus(f.slice(p+6,p+6+len))!==crc)return ['fail','Bulk CRC mismatch'];p+=6+len;}return ['warn','CRC-valid complete frame(s); inspect decoded values'];}
+  return ['warn','Raw / incomplete bulk reply'];
+ }
+ if(frames.some(f=>!isValidUart(f)))return ['fail','Bad length/checksum'];
+ if(frames.some(f=>f[0]!==b[0]))return ['fail','Error or mismatched command'];
+ const r=frames[0];
+ if(b[0]===5&&b[1]===3)return r[1]===3&&[1,2].includes(r[2])&&[1,2].includes(r[3])&&r[4]>=1&&r[4]<=5?['pass','Enabled '+(r[2]===1?'yes':'no')+'; '+(r[3]===1?'left':'right')+'; brightness '+r[4]+'/5']:['warn','Unexpected display response'];
+ if(b[0]===0xc7){if(b[2]===0x0f){if([0x23,0x44].includes(r[1])){accelId=r[1];return ['pass','Chip ID 0x'+fmt([r[1]])+(r[1]===0x44?' (LIS2DW12-family candidate)':'')]}return ['warn','ID byte 0x'+fmt([r[1]])+'; not recognized'];}const raw=b[3]===2?(r[1]|r[2]<<8):r[1],signed=b[3]===2?(raw<<16>>16)/256:(raw<<24>>24);return ['warn','Raw '+fmt(r.slice(1,1+b[3]))+(accelId===0x44?' · candidate '+(25+signed).toFixed(2)+' °C':' · chip ID/units unverified')];}
+ if([0x15,0x37,0x39,0x43].includes(b[0])&&r[1]===255)return ['warn','No data / rejected date'];
+ if(b[0]===3)return r[1]<=100&&[0,1].includes(r[2])?['pass',r[1]+'% battery']:['warn','Unexpected battery fields'];
+ if(b[0]===0x3c){intervalTempSupported=!!(r[9]&128);return ['pass','BLE pairing '+((r[2]&8)?'yes':'no')+'; interval temperature '+(intervalTempSupported?'yes':'no')];}
+ if(b[0]===0x16){const setting=parseHRSetting(frames);return setting?['pass',setting.minutes+' min; read only']:['warn','Unrecognized HR setting']}
+ if([0x2c,0x36,0x38].includes(b[0]))return r[1]===1&&[0,1,2].includes(r[2])?['pass','Setting reply; flag '+r[2]]:['warn','Unrecognized setting'];
+ if(b[0]===0x3a){const t=parseTempSetting(frames);return t===null?['warn','Unknown temperature reply']:['pass','Monitoring '+(t===1?'enabled':'disabled')];}
+ if(b[0]===0x3b)return r[1]===1&&r[2]===b[2]?['pass','Matching touch/gesture reply']:['warn','Unrecognized touch reply'];
+ if([0x15,0x37,0x39].includes(b[0])){
+  const d=decodeHistory(a.name,frames,a.date,a.ch),vals=d.samples.filter(s=>s.value!==null).map(s=>s.value);
+  if(!vals.length)return ['warn',d.status];
+  const limits=b[0]===0x15?[30,240]:b[0]===0x37?[1,100]:[1,255];
+  if(vals.some(v=>v<limits[0]||v>limits[1]))return ['warn','Unexpected sample range'];
+  return ['pass',vals.length+' plausible samples; timing provisional'];
+ }
+ if(b[0]===0x50)return ['warn','Reply captured; check green LED'];
+ return ['warn','Matching frame; decode pending'];
+}
+function prepareSource(content){if(!ready()||active||running||live||settingBusy)return;const b=uart(content[0],content.slice(1));$('channel').value='uart';$('hex').value=fmt(b);note('Prepared '+fmt(b)+'; review and press Send. For sport or legacy HR, always send the matching stop.');$('hex').scrollIntoView({behavior:'smooth',block:'center'});}
+async function stopKind(k){if(live)return live.kind===k?stopLive():undefined;if(!ready()||active||running||settingBusy)return;settingBusy=true;ui();const id='stop'+k;setCheck(id,'busy','Sending safe stop…');try{const r=await runRequest('Stop '+liveKinds[k].name,'uart',uart(0x6a,[k,0,0]),null,'manual');const ack=r.frames.some(b=>isValidUart(b)&&b[0]===0x6a&&b[1]===k);setCheck(id,ack?'pass':'warn',ack?'6A acknowledged':'Stop sent; no matching acknowledgement')}catch(e){setCheck(id,'fail',e.message)}finally{settingBusy=false;ui()}}
+async function testPref(c,flag){if(!ready()||active||running||live||settingBusy)return;const id='pref'+c+'_'+flag,t=tests.find(t=>t.build&&t.ch==='uart'&&t.build(dateInfo($('date').value))[0]===c);if(!t)return;settingBusy=true;ui();try{const before=await runRequest(t.name,'uart',uart(c,[1]),null);if(!before.frames.some(b=>isValidUart(b)&&b[0]===c&&b[1]===1)){setCheck(id,'warn','Could not read setting; no write');return;}if(!confirm('Change '+t.name+' to '+(flag?'ON':'OFF')+'?'))return;setCheck(id,'busy','Writing and reading back…');await runRequest('Monitoring setting write','uart',uart(c,[2,flag]),null,'manual');const r=await runRequest(t.name,'uart',uart(c,[1]),null);const match=r.frames.some(b=>isValidUart(b)&&b[0]===c&&b[1]===1&&b[2]===flag);setCheck(id,match?'pass':'warn',match?'Read-back matched':'Write not verified');}catch(e){setCheck(id,'fail',e.message)}finally{settingBusy=false;ui()}}
+async function testFind(){
+ if(!ready()||running||active||live||settingBusy)return;
+ if(!confirm('Test Find Ring? The optical green LED may illuminate briefly.'))return;
+ settingBusy=true;ui();
+ try{const r=await runRequest('Find ring','uart',uart(0x50,[0x55,0xaa]),null,'find');
+  if(r.result!=='Disconnected'&&r.result!=='Write failed'&&confirm('Did the ring visibly illuminate?'))setCheck('find','pass','Visual change observed');
+ }catch(e){setCheck('find','fail',e.message)}finally{settingBusy=false;ui()}
+}
+
+let live=null,settingBusy=false,currentHRSetting=null,lastDisplayAttempt=null;
+function parseHRSetting(frames){
+ const b=frames.find(b=>isValidUart(b)&&b[0]===0x16&&b[1]===1&&[1,2].includes(b[2])&&b[3]>0);
+ return b?{enabled:b[2],minutes:b[3],raw:b}:null;
+}
+function showHRSetting(setting,message=''){
+ currentHRSetting=setting;
+ $('intervalStatus').textContent=message||(setting?'Ring reports '+setting.minutes+' min · logging '+(setting.enabled===1?'enabled':'disabled'):'No recognized settings response.');
+ if(setting&&Array.from($('interval').options).some(o=>Number(o.value)===setting.minutes))$('interval').value=String(setting.minutes);
+ ui();
+}
+async function queryHRSetting(){
+ const reply=await runRequest('HR settings (read)','uart',uart(0x16,[1]),null);
+ return parseHRSetting(reply.frames||[]);
+}
+async function changeHRSetting(write){
+ if(settingBusy||running||active||live||!ready())return;
+ const requested=Number($('interval').value);
+ settingBusy=true;ui();
+ try{
+  const before=await queryHRSetting();showHRSetting(before);
+  if(!before||!write)return;
+  if(![5,10,15,30,60,120].includes(requested))throw Error('Unsupported interval choice.');
+  $('interval').value=String(requested);
+  if(requested===before.minutes){showHRSetting(before,'Already set to '+requested+' minutes. No write needed.');setCheck('hrWrite','warn','Already set; no write tested');return}
+  if(!confirm('Experimental R11C settings write: change heart-rate interval from '+before.minutes+' to '+requested+' minutes? Logging remains '+(before.enabled===1?'enabled':'disabled')+'. Continue?')){showHRSetting(before,'Cancelled. No setting changed.');return}
+  $('intervalStatus').textContent='Writing '+requested+' min and verifying by reading back…';
+  const bytes=uart(0x16,[2,before.enabled,requested]);
+  const result=await runRequest('HR interval write','uart',bytes,null,true);
+  if(!ready())throw Error('Disconnected. Write could not be verified.');
+  if(result.result==='Write failed')throw Error('Write failed. Read the setting again before attempting another change.');
+  await new Promise(r=>setTimeout(r,350));
+  const after=await queryHRSetting();
+  if(after&&after.minutes===requested&&after.enabled===before.enabled){showHRSetting(after,'Confirmed by ring: '+requested+' minutes. Logging '+(after.enabled===1?'enabled':'disabled')+'.');setCheck('hrWrite','pass','Read-back matched '+requested+' min')}
+  else {showHRSetting(after,after?'Not confirmed. Ring now reports '+after.minutes+' minutes; logging '+(after.enabled===1?'enabled':'disabled')+'.':'Write not verified. Read the current setting again.');setCheck('hrWrite','warn','Read-back did not confirm')}
+ }catch(e){showHRSetting(null,'Setting not verified: '+e.message);if(write)setCheck('hrWrite','fail',e.message)}
+ finally{settingBusy=false;ui()}
+}
+
+const displayFieldIds=['displayEnabled','displayHand','displayBrightness','displayAllDay','displayStart','displayEnd'];
+function crc16modbus(data){let c=0xffff;for(const n of data){c^=n;for(let i=0;i<8;i++)c=c&1?(c>>>1)^0xa001:c>>>1;}return c}
+function decodeTemperature(frames){
+ const f=frames.flat();const samples=[];let pos=0,packets=0;
+ if(!f.length)return {samples,bad:false,detail:'No temperature reply'};
+ while(pos<f.length){
+  if(pos+6>f.length||f[pos]!==0xbc||f[pos+1]!==0x25)return {samples:[],bad:true,detail:'Invalid temperature frame'};
+  const len=f[pos+2]+256*f[pos+3],crc=f[pos+4]+256*f[pos+5];if(pos+6+len>f.length)return {samples:[],bad:true,detail:'Incomplete temperature frame'};
+  const payload=f.slice(pos+6,pos+6+len);if(crc16modbus(payload)!==crc)return {samples:[],bad:true,detail:'Temperature CRC mismatch'};
+  packets++;pos+=6+len;
+  if(len===0||(len===1&&payload[0]===0))continue;
+  for(let j=0;j<len;){const day=payload[j],span=payload[j+1],n=1440/span;if(day>31||!span||!Number.isInteger(n)||j+2+n>len)return {samples:[],bad:false,detail:'CRC valid; unknown or incomplete temperature record'};for(let k=0;k<n;k++){const v=payload[j+2+k],m=k*span;if(v)samples.push({dayOffset:day,time:'Day -'+day+' '+pad(Math.floor(m/60))+':'+pad(m%60),value:20+v/10});}j+=2+n;}
+ }
+ return {samples,bad:false,detail:samples.length?packets+' CRC-valid packet(s); related-ring decoding, units provisional':'CRC valid; no recorded temperature readings'};
+}
+function parseTempSetting(frames){const b=frames.find(b=>isValidUart(b)&&b[0]===0x3a&&b[1]===3&&b[2]===1&&[0,1].includes(b[3]));return b?b[3]:null}
+function tempPacket(flag){if(![0,1].includes(flag))throw Error('Invalid temperature flag');return uart(0x3a,[3,2,flag,30,5,10,0,0xb9]);}
+function tempWriteAllowed(ch,b){return ch==='uart'&&[0,1].some(flag=>same(b,tempPacket(flag)))}
+async function queryTemp(){const r=await runRequest('Temperature settings (read)','uart',uart(0x3a,[3,1]),null);return parseTempSetting(r.frames)}
+async function changeTemp(flag=null){
+ if(settingBusy||running||active||live||!ready())return;
+ settingBusy=true;ui();
+ try{
+  const before=await queryTemp();$('tempStatus').textContent=before===null?'Setting could not be read. Nothing changed.':'Ring reports monitoring '+(before?'ON':'OFF')+'.';
+  if(flag===null||before===null)return;
+  if(before===flag){setCheck('tempWrite','warn','Already '+(flag?'enabled':'disabled')+'; no write needed');return}
+  if(!confirm('Experimental temperature setting: '+(flag?'ENABLE':'DISABLE')+' automatic monitoring? This may affect battery life. Only this setting changes.'))return;
+  $('tempStatus').textContent='Writing and checking setting…';
+  const r=await runRequest('Temperature setting (write)','uart',tempPacket(flag),null,'temp');
+  if(r.result==='Write failed'||r.result==='Disconnected'||!ready())throw Error('Temperature write not verified');
+  const after=await queryTemp();
+  const matched=after===flag;$('tempStatus').textContent=matched?'Read-back matched: monitoring '+(flag?'ON. Wear ring and re-read history in 30–60 min.':'OFF.'):after===null?'No read-back; not verified.':'Ring still reports '+(after?'ON':'OFF')+'.';
+  setCheck('tempWrite',matched?'pass':'warn',matched?'Read-back matched: '+(flag?'ON':'OFF'):'Write unverified');
+ }catch(e){$('tempStatus').textContent=e.message;setCheck('tempWrite','fail',e.message)}finally{settingBusy=false;ui()}
+}
+async function readTempHistory(){
+ await runPreset('temperature');
+ const r=checkMap.get('temperature');if(r)$('tempStatus').textContent=r.detail;
+}
+const bcd=n=>((Math.floor(n/10)<<4)|(n%10));
+function clockPacket(now=new Date()){return uart(1,[bcd(now.getFullYear()%100),bcd(now.getMonth()+1),bcd(now.getDate()),bcd(now.getHours()),bcd(now.getMinutes()),bcd(now.getSeconds()),(navigator.language||'en').startsWith('zh')?0:1])}
+let clockAttempt=null,counterMarker=null;
+function clockWriteAllowed(ch,b){return ch==='uart'&&[0,1,2,3,4,5].some(seconds=>same(b,clockPacket(new Date(Date.now()-1000*seconds))))}
+async function syncActualClock(){
+ if(settingBusy||running||active||live||!ready())return;
+ if(!confirm('Set the ring clock to the actual local time on this device? If its clock is currently inaccurate, future history timestamps may shift. No fake time or arbitrary digits are sent.'))return;
+ settingBusy=true;clockAttempt=null;ui();
+ try{const now=new Date(),b=clockPacket(now);const r=await runRequest('Clock sync (actual time)','uart',b,null,'clock');
+ if(r.result==='Write failed'||r.result==='Disconnected')throw Error('Clock write failed');
+ clockAttempt={hex:fmt(b),localTime:now.toLocaleString(),requestId:requestNo};record('CLOCK_SYNC',clockAttempt);
+ $('clockStatus').textContent='Sent '+now.toLocaleTimeString()+'. Open the ring clock page; verify only if the time matches.';setCheck('clockSync','warn','Sent actual time; check display');
+ }catch(e){$('clockStatus').textContent=e.message;setCheck('clockSync','fail',e.message)}finally{settingBusy=false;ui()}
+}
+function observeClock(){if(!clockAttempt||settingBusy||active||running||live||!ready())return;record('CLOCK_OBSERVATION',{...clockAttempt,observed:'clock matches'});setCheck('clockSync','pass','User observed matching clock');$('clockStatus').textContent='Matching clock observed; custom digits still unverified.';clockAttempt=null;ui()}
+function markCounter(start){
+ if(!ready()||settingBusy||active||live||running)return;
+ const raw=$(start?'counterBefore':'counterAfter').value;if(raw===''||!/^\d+$/.test(raw)||Number(raw)>999999){$('counterStatus').textContent='Enter the number shown on the ring.';return;}
+ if(start){counterMarker={count:Number(raw),index:logs.length,at:new Date().toISOString()};record('COUNTER_BEFORE',counterMarker);setCheck('counterProbe','busy','Tap ring counter now');$('counterStatus').textContent='Now tap the counter, enter its new value and mark after.'}
+ else if(counterMarker){const replies=logs.slice(counterMarker.index).filter(e=>e.event==='RX');record('COUNTER_AFTER',{before:counterMarker.count,after:Number(raw),notifications:replies.length,from:counterMarker.at});setCheck('counterProbe','warn',replies.length+' notification(s); inspect log');$('counterStatus').textContent=replies.length+' notification(s) captured. Export JSON. This did not write a number.';counterMarker=null;}
+ ui();
+}
+function parseDisplayTime(value){
+ if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value))throw Error('Enter valid 24-hour start and end times.');
+ return value.split(':').map(Number);
+}
+function displayPacket(){
+ const enabled=Number($('displayEnabled').value), hand=Number($('displayHand').value), brightness=Number($('displayBrightness').value), allDay=Number($('displayAllDay').value);
+ if(![1,2].includes(enabled)||![1,2].includes(hand)||![1,2,3,4,5].includes(brightness)||![1,2].includes(allDay))throw Error('Invalid display settings.');
+ const start=parseDisplayTime($('displayStart').value),end=parseDisplayTime($('displayEnd').value);
+ return uart(0x05,[0x04,enabled,hand,brightness,0x05,allDay,...start,...end]);
+}
+function displayWriteAllowed(ch,b){
+ return ch==='uart'&&b.length===16&&b[0]===0x05&&b[1]===0x04&&[1,2].includes(b[2])&&[1,2].includes(b[3])&&[1,2,3,4,5].includes(b[4])&&b[5]===0x05&&[1,2].includes(b[6])&&b[7]<=23&&b[8]<=59&&b[9]<=23&&b[10]<=59&&allZero(b,11)&&b[15]===sum(b.subarray(0,15));
+}
+function displayPreview(){
+ try{$('displayHex').textContent=fmt(displayPacket())}catch(e){$('displayHex').textContent=e.message}
+ ui();
+}
+async function applyDisplaySettings(){
+ if(settingBusy||running||active||live||connecting||!ready())return;
+ let bytes;
+ try{bytes=displayPacket()}catch(e){$('displayStatus').textContent=e.message;return}
+ const msg='Experimental display change. Send all these settings to your R11C?\nDisplay: '+(bytes[2]===1?'enabled':'disabled')+'; hand: '+(bytes[3]===1?'left':'right')+'; brightness: '+bytes[4]+'/5; '+(bytes[6]===2?'all day':pad(bytes[7])+':'+pad(bytes[8])+'–'+pad(bytes[9])+':'+pad(bytes[10]))+'. It may not be supported by this firmware.';
+ if(!confirm(msg)){$('displayStatus').textContent='Cancelled. Nothing sent.';return}
+ settingBusy=true;lastDisplayAttempt=null;ui();
+ $('displayStatus').textContent='Sending display settings…';
+ try{
+  const requestId=requestNo+1;
+  const result=await runRequest('Display settings (write)','uart',bytes,null,'display');
+  if(result.result==='Write failed'||result.result==='Disconnected'){$('displayStatus').textContent=result.result+'; change not verified.';return}
+  lastDisplayAttempt={requestId,hex:fmt(bytes)};
+  const validReplies=result.frames.filter(b=>isValidUart(b));
+  const rejected=validReplies.some(b=>b[0]===0x85);
+  $('displayStatus').textContent=rejected?'Possible error reply; inspect raw log. Check the ring.':result.count?'Response captured; check the ring visually. Not confirmed by protocol.':'Packet sent, no reply. Check the ring visually.';
+  record('DISPLAY_TEST',{requestId,hex:fmt(bytes),result:result.result,validReplies:validReplies.length,verified:false});setCheck('display',rejected?'fail':'warn',rejected?'Error reply':'Check ring and tap observed change');
+ }catch(e){$('displayStatus').textContent='Display test failed: '+e.message;record('ERROR',{message:e.message})}
+ finally{settingBusy=false;ui()}
+}
+function observeDisplay(changed){
+ if(!lastDisplayAttempt||settingBusy||active||running||live)return;
+ const message=$('displayNote').value.trim();
+ record('DISPLAY_OBSERVATION',{requestId:lastDisplayAttempt.requestId,hex:lastDisplayAttempt.hex,observed:changed?'change':'no visible change',message});
+ $('displayStatus').textContent=changed?'Observed change recorded in log.':'No visible change recorded in log.';setCheck('display',changed?'pass':'warn',changed?'Observed hardware change':'No visible change');
+ $('displayNote').value='';
+}
+function setLive(text,value){$('liveStatus').textContent=text;if(value!==undefined)$('liveValue').textContent=value}
+async function writeUart(bytes){const rx=channels.uart?.rx;if(!rx||!ready())throw Error('UART disconnected');
+ if(rx.properties.writeWithoutResponse&&typeof rx.writeValueWithoutResponse==='function')return rx.writeValueWithoutResponse(bytes);
+ if(rx.properties.write&&typeof rx.writeValueWithResponse==='function')return rx.writeValueWithResponse(bytes);
+ return rx.writeValue(bytes);
+}
+function clearLive(){if(live){clearTimeout(live.timer);live=null}ui()}
+async function startLive(kind=8){
+ if(live||running||active||connecting||settingBusy||!ready())return;
+ if(!liveKinds[kind])return;
+ const a={id:++requestNo,kind,name:liveKinds[kind].name,frames:[],timer:null,starting:true,stopping:false,samples:0};
+ live=a;setCheck('live'+kind,'busy','Measuring…');setLive('Starting live '+a.name+'…','Waiting for a reading');ui();
+ const bytes=uart(0x69,[kind,kind===1?0:0x25]);
+ record('TX',{requestId:a.id,name:'Live '+a.name+' start',channel:'uart',hex:fmt(bytes),bytes:Array.from(bytes)});
+ try{
+  await writeUart(bytes);if(live!==a)return;
+  a.starting=false;a.timer=setTimeout(()=>stopLive('60-second timeout'),60000);
+  if(!a.frames.length)setLive('Start command sent. Waiting for a fresh response…');
+  ui();
+ }catch(e){if(live===a){record('ERROR',{requestId:a.id,message:e.message});setCheck('live'+a.kind,'fail',e.message);setLive('Start failed: '+e.message);clearLive()}}
+}
+function receiveLive(ch,b,details){
+ const a=live;if(!a||ch!=='uart'||b[1]!==a.kind)return false;
+ if(b[0]===0x6a&&details.checksumOK&&a.stopping){a.stopAck=true;details.requestId=a.stopId;return true;}
+ if((b[0]&0x7f)!==0x69)return false;
+ details.requestId=a.id;a.frames.push(Array.from(b));
+ if(!details.checksumOK||b[0]!==0x69){setLive('Invalid or error response.');return true}
+ const k=liveKinds[a.kind];
+ if(b[2]===0&&b[3]>=k.min&&b[3]<=k.max){
+  a.samples++;a.lastRaw=b[3];if(a.stopping)a.lastDuringStop=Date.now();const value=a.kind===11?(20+b[3]/10).toFixed(1):b[3];setLive('Fresh candidate '+a.name+' reading · '+new Date().toLocaleTimeString(),a.name+': '+value+' '+k.unit+' (provisional)');
+  setCheck('live'+a.kind,'pass',value+' '+k.unit+' · plausible');
+ }else if(b[2]!==0){setLive('Ring returned status '+b[2]+'; waiting for a valid result.')}
+ else setLive('Ring responded; no plausible value yet.');
+ return true;
+}
+async function stopLive(reason='Manual stop'){
+ const a=live;if(!a||a.stopping||a.starting)return;
+ a.stopping=true;clearTimeout(a.timer);setLive('Sending stop command…');ui();
+ const bytes=uart(0x6a,[a.kind,[1,8,10].includes(a.kind)?a.lastRaw||0:0,0]);
+ const stopId=++requestNo;a.stopId=stopId;a.stopAck=false;record('TX',{requestId:stopId,name:'Live '+a.name+' stop',channel:'uart',hex:fmt(bytes),bytes:Array.from(bytes)});
+ try{
+  await writeUart(bytes);
+  await new Promise(r=>setTimeout(r,1800));if(live!==a)return;const quiet=!a.lastDuringStop||Date.now()-a.lastDuringStop>1200;
+  record('END',{requestId:a.id,name:'Live '+a.name+' start',channel:'uart',result:a.samples?'Candidate readings captured':a.frames.length?'Response captured, result unknown':'No response',notifications:a.frames.length,summary:reason+'; '+a.samples+' candidate reading(s)'});
+  record('END',{requestId:stopId,name:'Live '+a.name+' stop',channel:'uart',result:a.stopAck?'Stop acknowledged':'Stop sent, unacknowledged',notifications:a.stopAck?1:0});
+  saveResult('Live '+a.name,a.frames,null,'uart','Live');setCheck('liveStop',a.stopAck&&quiet?'pass':'warn',a.stopAck&&quiet?'6A acknowledged; stream quiet':'Stop sent; check ring / stream; not verified');if(!a.samples)setCheck('live'+a.kind,a.frames.length?'warn':'fail',a.frames.length?'No plausible measurement':'No response');
+  if(live===a)setLive((a.stopAck&&quiet?'Stop acknowledged; stream quiet.':'Stop sent; verify ring. Check individual stop if needed.')+' '+a.frames.length+' response(s).');
+ }catch(e){record('ERROR',{requestId:stopId,message:e.message});if(live===a){setCheck('liveStop','fail',e.message);setLive('Stop failed. Disconnect the ring: '+e.message)}}
+ finally{if(live===a)clearLive()}
+}
+
+function isValidUart(b){return b.length===16&&sum(b.slice(0,15))===b[15]}
+function decodeHistory(name, frames, date, ch){
+ const result={name,date,ch,status:'Received · interpretation pending',lines:[],samples:[]};
+ if(!frames.length){result.status='No response';return result}
+ if(ch==='bulk'&&frames[0][0]===0xbc&&frames[0][1]===0x25){
+  const v=decodeTemperature(frames);result.status=v.bad?'Invalid temperature frame':v.samples.length?'Decoded temperature · provisional':'No verified temperature readings';
+  result.samples=v.samples;result.lines=[v.detail,...(v.samples.length?[Math.min(...v.samples.map(x=>x.value)).toFixed(1)+'–'+Math.max(...v.samples.map(x=>x.value)).toFixed(1)+' °C (candidate)']:[])];return result;
+ }
+ if(ch==='bulk'){
+  result.lines=[frames.length+' notification(s); '+frames.reduce((n,b)=>n+b.length,0)+' bytes', 'Date not established by request. Raw payload: '+fmt(frames[0])];return result;
+ }
+ if(frames.some(b=>!isValidUart(b))){result.status='Invalid UART frame/checksum';return result}
+ const b=frames[0],cmd=b[0];
+ if(b[1]===255&&[0x15,0x37,0x39,0x43].includes(cmd)){result.status='No data / error';return result}
+ if(cmd===0x69&&liveKinds[b[1]]){
+  const k=liveKinds[b[1]],vals=frames.filter(x=>x[0]===0x69&&x[1]===b[1]&&x[2]===0&&x[3]>=k.min&&x[3]<=k.max).map(x=>b[1]===11?20+x[3]/10:x[3]);
+  result.status=vals.length?'Live '+k.name+' · provisional':'No usable live value';
+  result.lines=[vals.length+' candidate result(s)',vals.length?'Latest: '+vals.at(-1)+' '+k.unit:'', 'Raw first frame: '+fmt(b)];return result;
+ }
+ if(cmd===0x3a&&b[1]===3&&b[2]===1){const t=parseTempSetting(frames);if(t!==null){result.status='Decoded temperature setting';result.lines=['Monitoring '+(t?'enabled':'disabled')];return result}}
+ if(cmd===0x16&&b[1]===1){const v=parseHRSetting(frames);if(v){result.status='Decoded HR interval';result.lines=[v.minutes+' minutes · logging '+(v.enabled===1?'enabled':'disabled'),'Raw: '+fmt(v.raw)];return result}}
+ if(cmd===3&&b[1]<=100){result.status='Verified battery';result.lines=[b[1]+'%'];return result}
+ if([0x15,0x37,0x39].includes(cmd)){
+  let interval=b[3],count=b[2];
+  if(b[1]!==0||!interval||1440%interval!==0||frames.length<2||frames.length!==count||frames.some((p,i)=>p[0]!==cmd||p[1]!==i)){result.status='Incomplete or unexpected history';result.lines=[frames.length+' frames received; header expects '+count];return result}
+  const slots=1440/interval, data=frames[1].slice(cmd===0x15?6:3,15).concat(...frames.slice(2).map(p=>p.slice(2,15)));
+  if(data.length<slots||data.slice(slots).some(n=>n!==0)){result.status='Unexpected history length/padding';return result}
+  const units=cmd===0x15?'bpm':cmd===0x39?'ms (provisional)':'score (provisional)';
+  result.samples=data.slice(0,slots).map((n,i)=>({time:pad(Math.floor(i*interval/60))+':'+pad(i*interval%60),value:n||null}));
+  const values=result.samples.filter(x=>x.value!==null).map(x=>x.value);
+  result.status=values.length?'Decoded · provisional':'No recorded samples';
+  result.lines=[values.length+' of '+slots+' slots populated · '+interval+'-minute slots',values.length?Math.min(...values)+'–'+Math.max(...values)+' '+units+' · mean '+(values.reduce((a,b)=>a+b,0)/values.length).toFixed(1):''];
+  return result;
+ }
+ result.lines=[frames.length+' valid UART frame(s)', 'Raw first frame: '+fmt(b)];return result;
+}
+function renderResults(){
+ const root=$('results');root.replaceChildren();
+ if(!resultMap.size){root.textContent='No results yet.';return}
+ for(const v of resultMap.values()){
+  const div=document.createElement('div');div.className='test-result';
+  const title=document.createElement('div');title.className='result-title';title.textContent=v.name+(v.date?' · '+v.date:'');div.append(title);
+  const badge=document.createElement('div');badge.className=v.status.startsWith('Verified')?'good':v.status.startsWith('No')||v.status.startsWith('Invalid')?'bad':'warn';badge.textContent=v.source+' · '+v.status;div.append(badge);
+  for(const line of v.lines){if(line){const t=document.createElement('div');t.className='result-text';t.textContent=line;div.append(t)}}
+  if(v.samples.length){const d=document.createElement('details'),h=document.createElement('summary'),pre=document.createElement('pre');h.textContent='Show provisional time slots';pre.textContent=v.samples.filter(x=>x.value!==null).map(x=>x.time+'  '+x.value).join('\n')||'No non-zero samples';d.append(h,pre);div.append(d)}
+  root.append(div);
+ }
+}
+function saveResult(name,frames,date,ch,source){const v=decodeHistory(name,frames,date,ch);v.source=source;resultMap.set([source,name,date].join('|'),v);renderResults()}
+function importCapture(payload){
+ if(payload.format!=='R11C-command-capture-v1'||!Array.isArray(payload.events))throw Error('Not an R11C capture.');
+ const reqs=new Map();for(const e of payload.events){if(e.event==='TX')reqs.set(e.requestId,{...e,frames:[]});else if(e.event==='RX'&&reqs.has(e.requestId)&&Array.isArray(e.bytes)&&e.bytes.every(n=>Number.isInteger(n)&&n>=0&&n<=255))reqs.get(e.requestId).frames.push(e.bytes)}
+ for(const t of reqs.values())saveResult(t.name,t.frames,t.channel==='bulk'||[3,0x48,0x16,0x2c,0x36,0x38].includes(t.bytes?.[0])?null:t.selectedDate,t.channel,'Imported');
+ note('Imported '+reqs.size+' requests; no Bluetooth commands sent.');
+}
+$('importButton').onclick=()=>$('importCapture').click();
+$('importCapture').onchange=async()=>{try{const file=$('importCapture').files[0];if(file)importCapture(JSON.parse(await file.text()))}catch(e){note(e.message)}finally{$('importCapture').value=''}};
+$('clearResults').onclick=()=>{resultMap.clear();renderResults()};
+let accelId=null;let device=null,channels={},epoch=0,connecting=false,active=null,running=false,stopFlag=false,logs=[],requestNo=0,renderTimer=null,logStart=new Date().toISOString(),batchId=0;
+function note(v){$('status').textContent=v}
+function record(kind,details={}){
+ const entry={time:new Date().toISOString(),event:kind,...details};logs.push(entry);
+ if(renderTimer===null)renderTimer=setTimeout(renderLog,80);
+}
+function renderLog(){
+ renderTimer=null;$('count').textContent=logs.length+' events';
+ $('log').textContent=logs.slice(-180).map(x=>x.time.slice(11,23)+' '+x.event+(x.requestId?' #'+x.requestId:'')+(x.name?' '+x.name:'')+(x.channel?' '+x.channel:'')+(x.hex?' '+x.hex:'')+(x.message?' '+x.message:'')+(x.summary?' '+x.summary:'')).join('\n');
+ $('log').scrollTop=$('log').scrollHeight;
+}
+function ready(){return !!(device?.gatt?.connected&&channels.uart)}
+function supported(){return typeof navigator!=='undefined'&&!!navigator.bluetooth&&typeof isSecureContext!=='undefined'&&isSecureContext}
+function ui(){
+ const r=ready(),locked=connecting||running||!!active||!!live||settingBusy||rawRunning;
+ $('readDeviceInfo').disabled=!r||locked;$('rawStart').disabled=!r||locked;$('rawStop').disabled=!r||(!rawRunning&&locked);$('connect').disabled=r||locked||!supported();$('disconnect').disabled=!device?.gatt?.connected||!!live?.stopping;
+ for(const id of ['readTemp','enableTemp','disableTemp','syncClock','counterStart'])$(id).disabled=!r||locked;
+ $('readTempHistory').disabled=!r||locked||!channels.bulk; $('clockSeen').disabled=!r||locked||!clockAttempt; $('counterEnd').disabled=!r||locked||!counterMarker;
+ $('readInterval').disabled=!r||locked;$('applyInterval').disabled=!r||locked;$('interval').disabled=locked;
+ let validDisplay=false;try{validDisplay=displayWriteAllowed('uart',displayPacket())}catch(e){}
+ $('applyDisplay').disabled=!r||locked||!validDisplay;
+ for(const id of displayFieldIds)$(id).disabled=locked;
+ $('displayWorked').disabled=locked||!lastDisplayAttempt;$('displayNoChange').disabled=locked||!lastDisplayAttempt;
+ $('quickHR').disabled=!r||locked;$('quickStress').disabled=!r||locked;
+ $('liveStress').disabled=!r||connecting||running||!!active||!!live?.stopping||!!live?.starting||settingBusy;$('liveStress').textContent=live?'Stop live '+live.name+' test':'Run live stress test';
+ $('connection').textContent=r?(device.name||'R11C')+' · Connected':connecting?'Connecting…':'Disconnected';
+ $('connection').classList.toggle('ok',r);
+ $('runAll').disabled=!r||locked;$('runNext').disabled=!r||locked;$('runCompare').disabled=!r||locked;$('stop').disabled=!running;$('send').disabled=!r||locked;
+ document.querySelectorAll('[data-preset]').forEach(b=>{const t=tests.find(x=>x.id===b.dataset.preset);b.disabled=!r||locked||!channels[t.ch]});
+ $('date').disabled=locked;$('channel').disabled=locked;$('clear').disabled=locked;
+ for(const t of tests){const b=$('test_'+t.id);if(b)b.disabled=!r||locked||!channels[t.ch]}
+ for(const t of controls){const b=$('test_'+t.id);if(b)b.disabled=t.target?locked:t.stop?!r||!live||live.starting||live.stopping:t.stopKind?!r||connecting||running||!!active||settingBusy||!!(live&&(live.kind!==t.stopKind||live.starting||live.stopping)):!r||locked}
+
+}
+function finish(result,message=''){
+ if(!active)return;
+ const a=active;active=null;clearTimeout(a.deadline);clearTimeout(a.quiet);
+ record('END',{requestId:a.id,name:a.name,channel:a.ch,result,notifications:a.count,summary:message});
+ if(!a.manual)saveResult(a.name,a.frames,a.ch==='bulk'||[3,0x48,0x16,0x2c,0x36,0x38].includes(a.bytes[0])?null:a.date,a.ch,'Live');
+ const test=tests.find(t=>t.name===a.name);
+ if(test){let v;try{v=triage(a,result)}catch(e){v=['warn','Decode error; inspect raw log']}setCheck(test.id,v[0],v[1])}
+ else if(a.name==='Find ring'){let v=triage(a,result);setCheck('find',v[0],v[1])}
+ else if(a.name==='Display settings (write)'&&(result==='Write failed'||result==='Disconnected'))setCheck('display','fail',result);
+ note(a.name+': '+result+(message?' · '+message:''));a.resolve({result,count:a.count,frames:a.frames});ui();
+}
+function onNotify(ch,e,which){
+ if(which!==epoch)return;
+ const v=e.target.value;if(!v)return;const b=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);
+ const a=active;
+ // UART replies are tagged; bulk continuation chunks may omit the header.
+ const belongs=!!a&&a.ch===ch&&(a.manual|| (ch==='uart'?(b[0]===a.bytes[0]||(b[0]&0x7f)===a.bytes[0]):(b[0]!==0xbc||b.length<2||b[1]===a.bytes[1])));
+ const details={channel:ch,hex:fmt(b),bytes:Array.from(b),length:b.length,requestId:belongs?a.id:null};
+ if(ch==='uart'&&b.length===16)details.checksumOK=sum(b.subarray(0,15))===b[15];
+ const livePacket=receiveLive(ch,b,details);record('RX',details);
+ if(livePacket||!belongs)return;
+ a.count++;a.frames.push(Array.from(b));
+ if(ch==='uart'&&b.length===16&&b[0]===3&&details.checksumOK&&b[1]<=100){$('battery').textContent=b[1]+'%';a.summary='Battery '+b[1]+'%';}
+ // Do not claim a full history on the basis of one frame; leave time for fragments.
+ clearTimeout(a.quiet);
+ const noData=ch==='uart'&&b.length===16&&details.checksumOK&&[0x15,0x37,0x39,0x43].includes(a.bytes[0])&&b[0]===a.bytes[0]&&b[1]===0xff;
+ if(noData)a.noData=true;
+ a.quiet=setTimeout(()=>{if(active===a)finish(a.noData?'No data/error response':'Captured',a.summary||a.count+' notification(s); quiet window ended. Raw only.')},ch==='bulk'?2200:1400);
+}
+async function openChannel(server,ch,which){
+ const u=UUID[ch],svc=await server.getPrimaryService(u.service),rx=await svc.getCharacteristic(u.rx),tx=await svc.getCharacteristic(u.tx);
+ tx.addEventListener('characteristicvaluechanged',e=>onNotify(ch,e,which));await tx.startNotifications();
+ if(which!==epoch||!device?.gatt?.connected)throw Error('Connection interrupted.');
+ channels[ch]={rx,tx};record('INFO',{message:'Notifications enabled: '+ch});
+}
+function disconnected(which){
+ if(which!==epoch)return;epoch++;connecting=false;stopFlag=true;if(live){record('END',{requestId:live.id,name:'Live '+live.name+' start',channel:'uart',result:'Disconnected',notifications:live.frames.length});setCheck('live'+live.kind,'fail','Disconnected');setLive('Disconnected during live test.');clearLive()}channels={};$('battery').textContent='—';finish('Disconnected');note('Ring disconnected.');record('INFO',{message:'Disconnected'});ui();
+}
+async function connect(){
+ if(connecting||ready()||!supported())return;
+ let which=++epoch;connecting=true;note('Choose R11C');ui();
+ try{
+  const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'R11C'}],optionalServices:[UUID.uart.service,UUID.bulk.service,DIS]});
+  if(which!==epoch)return;device=d;deviceInfo=null;accelId=null;intervalTempSupported=null;$('deviceInfo').textContent='Connected; press Read device information.';compareFirmware();d.addEventListener('gattserverdisconnected',()=>disconnected(which),{once:true});
+  const server=await d.gatt.connect();await openChannel(server,'uart',which);
+  try{await openChannel(server,'bulk',which)}catch(e){record('INFO',{message:'Big data unavailable: '+e.message})}
+  if(which===epoch&&ready()){record('INFO',{message:'Connected to '+(d.name||'ring')});note('Connected. Select date and Run all.')}
+ }catch(e){if(which===epoch){record('ERROR',{message:e.message});if(device?.gatt?.connected)device.gatt.disconnect();note('Connection failed: '+e.message)}}
+ finally{if(which===epoch){connecting=false;ui()}}
+}
+async function runRequest(name,ch,bytes,d,intervalWrite=false){
+ if(!ready()||!channels[ch]||active)throw Error('Connect the correct channel before sending.');
+ const authorizedInterval=intervalWrite===true&&settingBusy&&ch==='uart'&&bytes.length===16&&bytes[0]===0x16&&bytes[1]===2&&[1,2].includes(bytes[2])&&[5,10,15,30,60,120].includes(bytes[3])&&allZero(bytes,4)&&bytes[15]===sum(bytes.subarray(0,15));
+ const authorizedDisplay=intervalWrite==='display'&&settingBusy&&!running&&!live&&displayWriteAllowed(ch,bytes);
+ const authorizedTemp=intervalWrite==='temp'&&settingBusy&&!running&&!live&&tempWriteAllowed(ch,bytes);
+ const authorizedClock=intervalWrite==='clock'&&settingBusy&&!running&&!live&&clockWriteAllowed(ch,bytes);
+ const authorizedManual=intervalWrite==='manual'&&settingBusy&&!running&&!live;
+ const authorizedRaw=intervalWrite==='raw'&&settingBusy&&ch==='uart'&&[uart(0xa1,[4,4]),uart(0xa1,[2])].some(v=>same(bytes,v));
+ const authorizedFind=intervalWrite==='find'&&settingBusy&&!running&&!live&&ch==='uart'&&same(bytes,uart(0x50,[0x55,0xaa]));
+ if(!readAllowed(ch,bytes)&&!authorizedInterval&&!authorizedDisplay&&!authorizedFind&&!authorizedTemp&&!authorizedClock&&!authorizedManual&&!authorizedRaw)throw Error('Blocked: command is not an allowed read or confirmed settings change.');
+ const id=++requestNo,which=epoch;
+ const done=new Promise(resolve=>{active={id,name,ch,bytes,manual:authorizedManual,date:d?.date||null,frames:[],count:0,resolve,deadline:null,quiet:null,summary:'',noData:false};active.deadline=setTimeout(()=>{if(active?.id===id)finish(active.count?'Capture time limit':'No response',active.count+' notification(s)')},authorizedRaw?(bytes[1]===2?1800:10500):ch==='bulk'?30000:15000)});
+ const test=tests.find(t=>t.name===name);
+ if(test)setCheck(test.id,'busy','Waiting…');else if(authorizedDisplay)setCheck('display','busy','Sending…');else if(authorizedFind)setCheck('find','busy','Checking…');else if(authorizedInterval)setCheck('hrWrite','busy','Writing…');
+ record('TX',{requestId:id,name,channel:ch,hex:fmt(bytes),bytes:Array.from(bytes),selectedDate:d?.date||null,daysAgo:d?.offset??null,timezone:d?.timezone||null,utcOffsetMinutes:d?.utcOffsetMinutes??null});
+ note((authorizedInterval||authorizedDisplay||authorizedFind||authorizedTemp||authorizedClock?'Sending ':'Reading ')+name+'…');ui();
+ try{
+  const rx=channels[ch].rx;
+  if(rx.properties.writeWithoutResponse&&typeof rx.writeValueWithoutResponse==='function')await rx.writeValueWithoutResponse(bytes);
+  else if(rx.properties.write&&typeof rx.writeValueWithResponse==='function')await rx.writeValueWithResponse(bytes);
+  else await rx.writeValue(bytes);
+ }catch(e){if(which===epoch&&active?.id===id){record('ERROR',{requestId:id,message:e.message});finish('Write failed',e.message)}}
+ return done;
+}
+function selectedDate(){const d=dateInfo($('date').value);$('dateLabel').textContent=d.offset+' day(s) ago · '+d.timezone;return d}
+function fill(t,d){$('channel').value=t.ch;const b=t.build(d);$('hex').value=fmt(b);return b}
+async function runPreset(id){
+ if(running||active||live||settingBusy)return;
+ try{const d=selectedDate(),t=tests.find(x=>x.id===id);if(t.id==='tempInterval'&&intervalTempSupported!==true){setCheck(t.id,'warn','Read 3C first; only supported if interval-temperature bit is set');return;}if(t.manualOnly&&!confirm('Individual diagnostic read. Test '+t.tag+'?'))return;await runRequest(t.name,t.ch,fill(t,d),d)}catch(e){note(e.message);record('ERROR',{message:e.message})}
+}
+async function runAll(mode='all'){
+ if(running||active||live||settingBusy||!ready())return;
+ let d;try{d=selectedDate()}catch(e){note(e.message);return}
+ running=true;stopFlag=false;const thisBatch=++batchId;ui();
+ record('BATCH_START',{batchId:thisBatch,selectedDate:d.date,timezone:d.timezone,utcOffsetMinutes:d.utcOffsetMinutes});
+ try{
+  const ids=['hrLocal','hrWall','hrv','stress','steps','totals','sleep','spo2'];
+  let dates=[d];if(mode==='compare'){const earlier=new Date(d.localEpoch*1000);earlier.setDate(earlier.getDate()-1);dates.push(dateInfo(localDate(earlier)))}
+  for(const day of dates){for(const t of tests.filter(t=>mode==='all'?!t.manualOnly:(mode==='compare'?['hrWall','hrv','stress','steps'].includes(t.id):ids.includes(t.id)))){if(stopFlag||!ready())break;if(!channels[t.ch]){record('SKIP',{name:t.name,message:'Channel unavailable'});continue}
+   await runRequest(t.name,t.ch,fill(t,day),day);
+   await new Promise(r=>setTimeout(r,350));
+  }if(stopFlag||!ready())break;}
+ }catch(e){record('ERROR',{message:e.message});note(e.message)}
+ finally{running=false;record('BATCH_END',{batchId:thisBatch,result:stopFlag?'Stopped':'Finished'});note(stopFlag?'Stopped. Export log.':'Test run finished. Export log.');ui()}
+}
+
+function compareFirmware(){
+ const el=$('firmwareMatch');if(!firmwareInfo){el.textContent='No firmware selected.';return}
+ if(!firmwareInfo.wrapperOK){el.textContent='Invalid or unsupported firmware wrapper. Do not upload.';return}
+ const hardware=deviceInfo?.['Hardware revision'];
+ const current=deviceInfo?.['Firmware revision'];
+ const match=hardware&&hardware.toLowerCase()===firmwareInfo.hardware.toLowerCase();
+ let detail=!hardware?'Hardware revision unavailable: read device information.':match?'Exact hardware string match.':'Hardware mismatch: device '+hardware+' versus image '+firmwareInfo.hardware+'.';
+ if(current)detail+=' Installed firmware: '+current+'; selected: '+firmwareInfo.firmware+'.';
+ el.textContent=detail+' This does not verify bootloader acceptance or downgrade compatibility.';
+}
+async function readDeviceInfo(){
+ if(!ready()||settingBusy||active||running||live)return;
+ settingBusy=true;const which=epoch;ui();setCheck('deviceInfo','busy','Reading…');
+ const values={'Bluetooth name':device.name||'Unknown'},errors={};deviceInfo=null;
+ try{
+ const svc=await device.gatt.getPrimaryService(DIS);
+ for(const [label,uuid] of disFields){if(which!==epoch)throw Error('Disconnected');try{
+ const ch=await svc.getCharacteristic('0000'+uuid+'-0000-1000-8000-00805f9b34fb');
+ const view=await ch.readValue(),b=new Uint8Array(view.buffer,view.byteOffset,view.byteLength);
+ const value=new TextDecoder().decode(b).replace(/\0+$/g,'').trim();
+ values[label]=value||'(empty)';record('DIS_READ',{field:label,uuid,hex:fmt(b),value});
+ }catch(e){errors[label]=e.message;record('DIS_ERROR',{field:label,error:e.message})}}
+ if(which!==epoch)throw Error('Disconnected');
+ deviceInfo=values;record('DEVICE_INFO',{values,errors});$('deviceInfo').textContent=Object.entries(values).map(([k,v])=>k+': '+v).concat(Object.entries(errors).map(([k,v])=>k+': unavailable ('+v+')')).join('\n');
+ const complete=values['Hardware revision']&&values['Firmware revision']&&values['Hardware revision']!=='(empty)'&&values['Firmware revision']!=='(empty)';
+ setCheck('deviceInfo',complete?'pass':'warn',complete?values['Hardware revision']+' / '+values['Firmware revision']:'Some characteristics unavailable');compareFirmware();
+ }catch(e){$('deviceInfo').textContent='Device Information service unavailable: '+e.message;setCheck('deviceInfo','warn',e.message);record('DIS_ERROR',{error:e.message})}
+ finally{settingBusy=false;ui()}
+}
+function inspectFirmwareBytes(b,name){
+ if(b.length<80)throw Error('File too short for QRing wrapper.');
+ const v=new DataView(b.buffer,b.byteOffset,b.byteLength), magic=v.getUint32(0,true),lengthA=v.getUint32(4,true),lengthB=v.getUint32(8,true),expected=v.getUint32(12,true);
+ const text=(a,z)=>new TextDecoder().decode(b.slice(a,z)).split('\0')[0].trim();
+ let actual=0;for(let i=80;i<b.length;i++)actual=(actual+b[i])>>>0;
+ const hardware=text(48,80),firmware=text(16,48),wrapperOK=magic===0x81bdc3e5&&lengthA===b.length-80&&lengthB===lengthA&&actual===expected&&!!hardware&&!!firmware;
+ return {name,bytes:b.length,magic:magic.toString(16),lengthA,lengthB,expected,actual,firmware,hardware,wrapperOK};
+}
+async function selectFirmware(){
+ firmwareInfo=null;const f=$('firmwareFile').files[0];if(!f){$('firmwareInfo').textContent='No firmware selected.';compareFirmware();return}
+ try{if(f.size>4*1024*1024)throw Error('File is larger than expected for this ring.');const b=new Uint8Array(await f.arrayBuffer());firmwareInfo=inspectFirmwareBytes(b,f.name);
+ if(globalThis.crypto?.subtle){const digest=await crypto.subtle.digest('SHA-256',b);firmwareInfo.sha256=fmt(new Uint8Array(digest)).replace(/ /g,'').toLowerCase()}
+ const x=firmwareInfo;$('firmwareInfo').textContent=[x.name,'Size: '+x.bytes+' bytes','Firmware: '+x.firmware,'Hardware: '+x.hardware,'Vendor wrapper: '+(x.wrapperOK?'PASS':'FAIL'),'Payload byte-sum: '+x.actual.toString(16)+' expected '+x.expected.toString(16),x.sha256?'SHA-256: '+x.sha256:'','Inner image validation: NOT VERIFIED'].filter(Boolean).join('\n');record('FIRMWARE_INSPECTED',{...x});
+ }catch(e){$('firmwareInfo').textContent=e.message}compareFirmware();
+}
+async function captureRaw(){
+ if(!ready()||active||running||live||settingBusy||rawRunning)return;
+ if(!confirm('Run experimental raw sensor streaming for up to 10 seconds, then send the stop command? Keep the page open and ring connected.'))return;
+ rawRunning=true;rawStopRequested=false;settingBusy=true;ui();setCheck('rawStream','busy','Capturing stream…');
+ try{const p=runRequest('Raw sensor stream','uart',uart(0xa1,[4,4]),null,'raw');
+ const timer=setTimeout(()=>{if(active?.name==='Raw sensor stream')finish('Capture complete')},10000);
+ const r=await p;clearTimeout(timer);setCheck('rawStream',r.count?'warn':'fail',r.count+' notifications; raw format provisional');
+ $('rawStatus').textContent=r.count+' notifications captured. Export log.';
+ }catch(e){setCheck('rawStream','fail',e.message)}
+ finally{try{if(ready())await runRequest('Stop raw sensor stream','uart',uart(0xa1,[2]),null,'raw')}catch(e){record('ERROR',{message:e.message})}rawRunning=false;settingBusy=false;ui();}
+}
+async function stopRaw(){if(rawRunning){if(active?.name==='Raw sensor stream')finish('Stopped early');return;}if(!ready()||settingBusy||active||running||live)return;settingBusy=true;ui();try{const r=await runRequest('Stop raw sensor stream','uart',uart(0xa1,[2]),null,'raw');$('rawStatus').textContent='Stop sent; check ring.',setCheck('rawStop','warn',r.result)}catch(e){note(e.message)}finally{settingBusy=false;ui()}}
+$('readDeviceInfo').onclick=readDeviceInfo;$('firmwareFile').onchange=selectFirmware;$('rawStart').onclick=captureRaw;$('rawStop').onclick=stopRaw;
+
+$('connect').onclick=connect;
+$('disconnect').onclick=async()=>{if(live?.starting){note('Wait for the start request to finish.');return}if(live)await stopLive('Disconnect requested');const which=epoch;device?.gatt?.disconnect();disconnected(which)};
+$('readTemp').onclick=()=>changeTemp();$('enableTemp').onclick=()=>changeTemp(1);$('disableTemp').onclick=()=>changeTemp(0);$('readTempHistory').onclick=readTempHistory;
+$('syncClock').onclick=syncActualClock;$('clockSeen').onclick=observeClock;$('counterStart').onclick=()=>markCounter(true);$('counterEnd').onclick=()=>markCounter(false);
+$('readInterval').onclick=()=>changeHRSetting(false);$('applyInterval').onclick=()=>changeHRSetting(true);
+$('applyDisplay').onclick=applyDisplaySettings;
+for(const id of displayFieldIds){$(id).oninput=displayPreview;$(id).onchange=displayPreview}
+$('displayWorked').onclick=()=>observeDisplay(true);$('displayNoChange').onclick=()=>observeDisplay(false);
+$('quickHR').onclick=()=>runPreset('hrWall');$('quickStress').onclick=()=>runPreset('stress');$('liveStress').onclick=()=>live?stopLive():startLive();
+$('runAll').onclick=()=>runAll();$('runNext').onclick=()=>runAll('verify');$('runCompare').onclick=()=>runAll('compare');$('stop').onclick=()=>{stopFlag=true;note('Will stop after current request.')};
+$('date').onchange=()=>{try{selectedDate()}catch(e){note(e.message)}};
+$('checksum').onclick=()=>{try{$('hex').value=fmt(normalizeManual($('hex').value,$('channel').value,true));note('Formatted manual request.')}catch(e){note(e.message)}};
+$('send').onclick=async()=>{if(running||active||live||settingBusy)return;try{const ch=$('channel').value,b=normalizeManual($('hex').value,ch,false);if(!confirm('Send this manual command? It may change settings, erase records, enter update mode or cause unexpected behavior.\n\n'+fmt(b)))return;settingBusy=true;ui();try{await runRequest('Manual command',ch,b,null,'manual')}finally{settingBusy=false;ui()}}catch(e){note(e.message);record('ERROR',{message:e.message})}};
+$('clear').onclick=()=>{if(confirm('Clear the captured log? Export it first if needed.')){logs=[];logStart=new Date().toISOString();renderLog()}};
+$('export').onclick=()=>{
+ const payload={format:'R11C-command-capture-v1',created:logStart,exported:new Date().toISOString(),selectedDevice:device?.name||null,deviceInfo,firmwareInfo,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,events:logs,decodedResults:[...resultMap.values()].filter(v=>v.source==='Live'),commandTests:[...checkMap.values()]};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'})),a=document.createElement('a');
+ a.href=url;a.download='R11C-Capture-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+ note('Log exported. Send it back for decoding.');
+};
+renderCommandTable();
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>runPreset(b.dataset.preset));
+let yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);$('date').value=localDate(yesterday);$('date').max=localDate(new Date());selectedDate();$('hex').value=fmt(uart(3));
+record('INFO',{message:'V7: PulseLoop 2.13.0 (97) Colmi encoder, corrected 6A stop, additional history and settings, manual-only sport commands. GATT device information and local BIN inspection. No automatic firmware upload. Green means plausible, not clinical validation.'});
+displayPreview();
+if(!supported())note('Bluetooth unavailable: open in Android Chrome.');
+ui();
+
+</script></body></html>

@@ -1,0 +1,81 @@
+name: Build Smart Ring R11 native APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'native/**'
+      - '.github/workflows/build-native.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check out pinned PulseLoop source
+        uses: actions/checkout@v4
+        with:
+          repository: foureight84/PulseLoopAndroid
+          ref: d77a78c77fafed02593731e6817295481f5eb4ff
+          path: native-upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Apply native adaptation
+        working-directory: native-upstream
+        run: |
+          git apply --check --binary ../native/native.patch
+          git apply --binary ../native/native.patch
+          python -m pip install Pillow
+          python ../native/generate-icons.py
+      - name: Prepare Android SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - name: Build debug APK and run focused protocol tests
+        working-directory: native-upstream
+        run: |
+          ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest --tests com.pulseloop.ring.R11DisplayPreferencesTest
+      - name: Verify signed universal APK
+        working-directory: native-upstream
+        run: |
+          mkdir -p ../native-output
+          apk="$(find app/build/outputs/apk/debug -name '*universal*debug.apk' -print -quit)"
+          test -n "$apk"
+          cp "$apk" ../native-output/Smart-Ring-R11-V1-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs ../native-output/Smart-Ring-R11-V1-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ../native-output/Smart-Ring-R11-V1-debug.apk > ../native-output/badging.txt
+          head -8 ../native-output/badging.txt
+          cd ../native-output
+          sha256sum Smart-Ring-R11-V1-debug.apk > SHA256SUMS.txt
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Smart-Ring-R11-V1-APK
+          path: native-output/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Smart-Ring-R11-V1-APK
+          path: native-output
+      - name: Verify checksum and publish test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd native-output
+          sha256sum -c SHA256SUMS.txt
+          gh release create "native-v1-test-${GITHUB_RUN_ID}" Smart-Ring-R11-V1-debug.apk SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Smart Ring R11 native V1 (test APK)" --notes "Native Android test build for R11C, derived from PulseLoopAndroid v2.13.0+97 (CC BY 4.0). Debug-signed, hardware validation pending. Do not install over other packages; later test builds may use a different debug key." --prerelease
