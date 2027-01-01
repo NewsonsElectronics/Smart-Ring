@@ -37,7 +37,7 @@ UART is 16 bytes: command, up to 14 data bytes, then the modulo-256 sum of the f
 | C7 01 0F 01 | Sensor identity | Physically read 0x44, exact part unverified |
 | C7 01 26 01 | Raw sensor register | Read verified, units provisional |
 | C7 01 0D 02 | Candidate 12-bit temperature | Needs test |
-| 7A 01 00 / 7C 01 | Additional history / config | Diagnostic candidates |
+| 7C 01 | Configuration | Diagnostic candidate |
 
 ## Live measurements
 
@@ -53,6 +53,32 @@ The prior 69 type 01 starts for HR, oxygen, stress and HRV produced plausible va
 
 Use 6A (not 69 xx 04). A 6A 03 response and stream cessation were observed on the target. Temperature raw values use the related-ring candidate conversion 20 + raw/10 °C; this remains unverified. Zero is warm-up, not a reading.
 
-Other source-backed or previously observed commands: 01 clock sync (BCD local date/time), 05 04 display settings (brightness/orientation tested visually), 16 02 HR interval, 2C/36/38 02 flag monitoring settings, full 3A 03 02 temperature settings, 50 55 AA find ring, A1 04 04 raw stream and A1 02 stop, 1E 01/03/02 legacy realtime HR, 77 status/type sport controls (78 telemetry), 04 02 0A 50 4C phone name. Settings writes are individually confirmed; some require a read-back. Sport and legacy modes are prepared in the manual box, not automatically run. Power-off/reset and full-profile changes are reference only, not scanner actions.
+Other source-backed or previously observed commands: 01 clock sync (BCD local date/time), 05 04 display settings (brightness/orientation tested visually), 16 02 HR interval, 2C/36 02 flag monitoring settings and the gated extended 38 HRV setting, full 3A 03 02 temperature settings, 50 55 AA find ring, A1 04 04 raw stream and A1 02 stop, 1E 01/03/02 legacy realtime HR, 77 status/type sport controls (78 telemetry), 04 02 0A 50 4C phone name. Settings writes are individually confirmed; some require a read-back. Sport and legacy modes are prepared in the manual box, not automatically run. Power-off/reset and full-profile changes are reference only, not scanner actions.
 
 Source: exact tagged [PulseLoopAndroid v2.13.0+97](https://github.com/foureight84/PulseLoopAndroid/tree/v2.13.0%2B97/app/src/main/java/com/pulseloop/ring), particularly ColmiProtocol, ColmiEncoder and ColmiDecoder; related references in the notices. No private logs are included.
+
+## V8: QRing 1.0.1.191 additions
+
+These behavioral packet formats were independently identified by static analysis of the user-supplied QRing APK. The shared SDK supports multiple models; they are not new physical test results. Bulk rows show action and payload (the tester builds the length and CRC).
+
+| Command | Function / restriction |
+|---|---|
+| `76 00` | Battery-saving state |
+| `76 01 01` / `76 01 00` | Enable / disable battery saving, read-back required; actual effects unknown |
+| `38 01` | HRV configuration, flag and interval support marker |
+| `38 02 flag 0A interval 00 00 00` | HRV interval; 60 min uses hex `60`; write only when support marker is present |
+| `3C` | Capability flags; full UART frame byte 4 bit 0 skin temperature; byte 5 bit 5 RT11; byte 8 bits 2/3/7 oxygen, HR, temperature-interval modification; byte 9 bit 7 interval temperature |
+| `BC 75` + day/page | Interval HR, capability gated |
+| `BC 5F` + day/page | Interval oxygen, capability gated |
+| `BC 77` + day/page | Interval temperature, capability gated |
+| `BC 2A` + day selector | Narrow oxygen history request; selector semantics provisional |
+| `BC 27` + `00 01` / `FF 01` | Recent / full sleep; passive `BC 3E` nap replies logged |
+| `BC 28` / `BC 49` + `FF` | Manual HR / oxygen history |
+| `2C 02 flag extra` / `3A type ...` | Extended settings; unknown fields reference only |
+| `BC 4B` | Abnormal reset diagnostics; reference only |
+| `7A` / `7B` | Worship-related SDK commands; not extra health history |
+| `08 01` | Power off; reference only |
+
+### Firmware debugger
+
+The official OTA bulk actions are `BC 01` start, `02` metadata, `03` data transfer, `04` verify and `05` finish. Captured packets can be interpreted offline with CRC checks and response status codes (00 OK, 01 size, 02 content, 03 command status, 04 format, 05 internal error, 06 low battery). The tester does not initiate OTA or query the update server. It inspects BIN wrapper fields, byte-sum, SHA-256 and hex bytes locally; none of these establishes bootloader acceptance. Check actual ring hardware revision. No third-party APK, firmware binary, or private capture is included in V8.
