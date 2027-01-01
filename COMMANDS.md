@@ -82,3 +82,10 @@ These behavioral packet formats were independently identified by static analysis
 ### Firmware debugger
 
 The official OTA bulk actions are `BC 01` start, `02` metadata, `03` data transfer, `04` verify and `05` finish. Captured packets can be interpreted offline with CRC checks and response status codes (00 OK, 01 size, 02 content, 03 command status, 04 format, 05 internal error, 06 low battery). The tester does not initiate OTA or query the update server. It inspects BIN wrapper fields, byte-sum, SHA-256 and hex bytes locally; none of these establishes bootloader acceptance. Check actual ring hardware revision. No third-party APK, firmware binary, or private capture is included in V8.
+
+## V9: R11C physical tests
+
+- `0A 01` reads time format and associated profile fields. Reply byte 2: `00` = 24-hour, `01` = 12-hour. Both modes verified on the R11C. To write, use `0A 02` with the selected flag and preserve all unrelated profile bytes from a fresh read; verify with another `0A 01` read. Do not paste another user's profile or assume defaults.
+- The tested R11C replied to `38 01` with monitoring enabled but interval-support marker `00`. An extended 30-minute write was acknowledged but subsequent readback was unchanged. HRV on/off remains available; V9 removes the unsupported interval slider and linked intervals.
+- `3C` reply did not advertise independent oxygen or temperature interval modification. `2C 01` and `3A 03 01` still replied, confirming the monitoring setting read paths. No native interval capability is claimed.
+- Manufacturer firmware metadata request returned HTTP 401 (Signature v2 headers required). No update status or firmware download was returned. No vendor signing credentials, private logs, or firmware images are included.
