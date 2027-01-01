@@ -1,0 +1,16 @@
+# Personal data and local secrets
+R11C-Capture-*.json
+*.log
+captures/
+diagnostics/
+private/
+.env
+.env.*
+*.key
+*.pem
+*.bin
+*.apk
+*.zip
+node_modules/
+.DS_Store
+Thumbs.db
