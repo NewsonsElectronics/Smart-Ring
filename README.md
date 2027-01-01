@@ -15,10 +15,6 @@ The tester reads battery, device identity, history and settings; it also provide
 
 See [Command reference](COMMANDS.md) for packet formats and verification status. This is a personal electronics research tool, not medical software. Readings and derived values are provisional unless independently validated.
 
-## Repository workflow
-
-Copy the entire **Smart Ring** folder to the local GitHub projects directory. In GitHub Desktop, add/create a repository from this folder, review the files, commit and publish it under your own account (private recommended during development). Use Fetch/Pull to synchronize later updates. Do not add private capture logs, personal data, API keys or downloaded firmware.
-
 ## Credits
 
 Protocol references include [PulseLoopAndroid](https://github.com/foureight84/PulseLoopAndroid/tree/v2.13.0%2B97), [PulseLoopiOS](https://github.com/saksham2001/PulseLoopiOS), and [colmi_r02_client](https://github.com/tahnok/colmi_r02_client). See [third-party notices](THIRD_PARTY_NOTICES.md). The project's own publication license has not been chosen yet; keep this repository private until reviewed.
