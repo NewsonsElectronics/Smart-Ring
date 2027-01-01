@@ -1,0 +1,1077 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 48c6b67..82b3d9d 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,14 +15,14 @@ android {
+     compileSdk = 36
+ 
+     defaultConfig {
+-        applicationId = "com.pulseloop"
++        applicationId = "com.newsonselectronics.smartringr11"
+         minSdk = 26
+         targetSdk = 35
+         // versionCode/versionName are overridable from Gradle properties so the release CI
+         // can drive them straight from the git tag (e.g. -PappVersionCode=5 -PappVersionName=1.0.0).
+         // Local builds fall back to the literals below.
+-        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 40
+-        versionName = (project.findProperty("appVersionName") as String?) ?: "2.7.0"
++        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
++        versionName = (project.findProperty("appVersionName") as String?) ?: "1.0.0"
+         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+ 
+         // Repo the self-updater polls for new releases.
+diff --git a/app/src/debug/res/values/strings.xml b/app/src/debug/res/values/strings.xml
+index a40ac32..87f09f1 100644
+--- a/app/src/debug/res/values/strings.xml
++++ b/app/src/debug/res/values/strings.xml
+@@ -2,5 +2,5 @@
+ <resources>
+     <!-- Debug-only launcher label so this build is distinguishable from a release install
+          on the same device (paired with the .debug applicationId suffix). -->
+-    <string name="app_name">PulseLoop Debug</string>
++    <string name="app_name">Smart Ring (R11) Debug</string>
+ </resources>
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 3898b06..0e84a42 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -81,7 +81,7 @@
+         android:localeConfig="@xml/locales_config"
+         android:icon="@mipmap/ic_launcher"
+         android:roundIcon="@mipmap/ic_launcher_round"
+-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
++        android:theme="@style/SmartRingTheme">
+ 
+         <activity
+             android:name=".MainActivity"
+diff --git a/app/src/main/java/com/pulseloop/coach/config/CoachProviderSettingsStore.kt b/app/src/main/java/com/pulseloop/coach/config/CoachProviderSettingsStore.kt
+index 3928791..8e100c7 100644
+--- a/app/src/main/java/com/pulseloop/coach/config/CoachProviderSettingsStore.kt
++++ b/app/src/main/java/com/pulseloop/coach/config/CoachProviderSettingsStore.kt
+@@ -107,9 +107,9 @@ class CoachProviderSettingsStore(context: Context) {
+         get() = prefs.getString(KEY_LOCAL_MODEL, "") ?: ""
+         set(value) { prefs.edit().putString(KEY_LOCAL_MODEL, value).apply() }
+ 
+-    /** Send `tools` to the local server. Default on. */
++    /** Send `tools` to the local server. Default off in Smart Ring. */
+     var localToolCalling: Boolean
+-        get() = prefs.getBoolean(KEY_LOCAL_TOOL_CALLING, true)
++        get() = prefs.getBoolean(KEY_LOCAL_TOOL_CALLING, false)
+         set(value) { prefs.edit().putBoolean(KEY_LOCAL_TOOL_CALLING, value).apply() }
+ 
+     /** How hard to constrain the output shape; default [LocalStructuredOutput.OFF]. */
+diff --git a/app/src/main/java/com/pulseloop/ring/ColmiSyncEngine.kt b/app/src/main/java/com/pulseloop/ring/ColmiSyncEngine.kt
+index 5e6682b..47c216e 100644
+--- a/app/src/main/java/com/pulseloop/ring/ColmiSyncEngine.kt
++++ b/app/src/main/java/com/pulseloop/ring/ColmiSyncEngine.kt
+@@ -6,6 +6,8 @@ import java.time.ZoneId
+ import java.time.ZoneOffset
+ import java.time.temporal.ChronoUnit
+ import kotlinx.coroutines.*
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
+ 
+ /**
+  * Ported from [ColmiSyncEngine] in ColmiSyncEngine.swift.
+@@ -21,6 +23,58 @@ class ColmiSyncEngine(
+ ) : RingSyncEngine {
+     private val encoder = ColmiEncoder
+     private val zone = ZoneId.systemDefault()
++    private val displayMutex = Mutex()
++    private val measurementReadMutex = Mutex()
++    @Volatile private var prefExpected: UByte? = null
++    @Volatile private var prefReply: CompletableDeferred<ByteArray>? = null
++    private suspend fun requestPref(cmd: UByte, payload: ByteArray): ByteArray? {
++        val w = writer ?: return null
++        val reply = CompletableDeferred<ByteArray>()
++        prefExpected = cmd; prefReply = reply
++        try {
++            w.enqueue(payload)
++            return withTimeoutOrNull(4_000) { reply.await() }
++        } finally { prefExpected = null; prefReply = null }
++    }
++    suspend fun verifyMeasurementSettings(wanted: MeasurementSettings): Boolean = measurementReadMutex.withLock {
++        val hr = requestPref(ColmiCommandID.AUTO_HR_PREF, encoder.readPref(ColmiCommandID.AUTO_HR_PREF))
++            ?.let(decoder::decodeAutoHRPrefRead) ?: return@withLock false
++        if (hr.enabled != wanted.hrEnabled || hr.intervalMinutes != wanted.hrIntervalMinutes) return@withLock false
++        for ((cmd, wantedEnabled) in listOf(ColmiCommandID.AUTO_SPO2_PREF to wanted.spo2Enabled,
++            ColmiCommandID.AUTO_HRV_PREF to wanted.hrvEnabled, ColmiCommandID.AUTO_STRESS_PREF to wanted.stressEnabled)) {
++            val raw = requestPref(cmd, encoder.readPref(cmd)) ?: return@withLock false
++            val flag = raw[2].toInt() and 255
++            if (flag !in 0..1 || (flag == 1) != wantedEnabled) return@withLock false
++        }
++        val temp = requestPref(ColmiCommandID.AUTO_TEMP_PREF, encoder.readTempPref())
++            ?.let(decoder::decodeTempPrefRead) ?: return@withLock false
++        temp == wanted.temperatureEnabled
++    }
++
++    @Volatile private var displayReply: CompletableDeferred<R11DisplayPreferences>? = null
++    suspend fun readDisplayPreferences(): R11DisplayPreferences? = displayMutex.withLock { readDisplayLocked() }
++    private suspend fun readDisplayLocked(): R11DisplayPreferences? {
++        val w = writer ?: return null
++        val reply = CompletableDeferred<R11DisplayPreferences>()
++        displayReply = reply
++        try {
++            w.enqueue(R11DisplayPreferences.readContent())
++            return withTimeoutOrNull(5_000) { reply.await() }
++        } finally {
++            displayReply = null
++        }
++    }
++    suspend fun applyDisplayPreferences(expected: R11DisplayPreferences): R11DisplayPreferences? = displayMutex.withLock {
++        val w = writer ?: return@withLock null
++        // Preserve the current reserved byte; do not send a write without a valid readback.
++        val current = readDisplayLocked() ?: return@withLock null
++        if (expected.reserved != current.reserved || !expected.isValid()) return@withLock null
++        w.enqueue(expected.writeContent())
++        delay(350)
++        readDisplayLocked()
++    }
++    fun syncDisplayClock() { writer?.enqueue(encoder.setDateTime()) }
++
+ 
+     /** User-chosen all-day measurement config, applied in the connect handshake and updatable
+      *  live. `null` ⇒ the user has never saved one: the ring's own settings (possibly
+@@ -39,6 +93,11 @@ class ColmiSyncEngine(
+     private var seedingFromRing = false
+     private var seededHrIntervalMinutes: Int? = null
+     private var seededTempEnabled: Boolean? = null
++    private var seededHrEnabled: Boolean? = null
++    private var seededSpo2: Boolean? = null
++    private var seededStress: Boolean? = null
++    private var seededHrv: Boolean? = null
++
+ 
+     /** The user's profile for the ring's user-preferences command. `null` ⇒ send the encoder's
+      *  neutral defaults (matches prior behaviour) until the coordinator pushes real values. */
+@@ -47,7 +106,8 @@ class ColmiSyncEngine(
+     // History state machine
+     private enum class Stage { IDLE, ACTIVITY, HEART_RATE, STRESS, SPO2, SLEEP, HRV, TEMPERATURE, DONE }
+ 
+-    private var stage = Stage.IDLE
++    @Volatile private var stage = Stage.IDLE
++    val historySyncComplete: Boolean get() = stage == Stage.DONE
+     private var daysAgo = 0
+     private var syncDay = LocalDate.now(zone)
+ 
+@@ -156,8 +216,8 @@ class ColmiSyncEngine(
+ 
+     override fun runStartup() {
+         writer?.enqueue(encoder.phoneName())
+-        writer?.enqueue(encoder.setDateTime())
+-        writer?.enqueue(userPreferencesCommand())
++        // Clock sync and profile writes require a user action or previously saved profile.
++        if (userProfile != null) writer?.enqueue(userPreferencesCommand())
+         // Read the ring's capability bitfield early: the reply's supportBlePair bit drives the
+         // OS bond (see handleRawNotify → onBondRequested). Harmless on rings that don't answer.
+         writer?.enqueue(encoder.deviceSupport())
+@@ -172,19 +232,16 @@ class ColmiSyncEngine(
+         if (settings != null) {
+             // The user saved a config in PulseLoop — it is the source of truth; push it so
+             // the ring accumulates the data the history sync returns.
+-            enqueueMeasurementCommands(settings)
++            // Do not automatically write on reconnect. The user can apply settings explicitly.
+         } else {
+-            // Nothing persisted (fresh install / first connect): don't clobber ring-side
+-            // settings the user may have configured elsewhere. The AUTO_HR_PREF / temp-pref
+-            // reads above seed the app config from the ring's replies (handleRawNotify).
+-            // SpO2/stress/HRV are still force-enabled — the history sync depends on them
+-            // and they have always been enabled on connect.
++            // Read-only first connection: don't clobber the ring's own measurement preferences.
+             seedingFromRing = true
+             seededHrIntervalMinutes = null
+             seededTempEnabled = null
+-            writer?.enqueue(encoder.writePref(ColmiCommandID.AUTO_SPO2_PREF, enabled = true))
+-            writer?.enqueue(encoder.writePref(ColmiCommandID.AUTO_STRESS_PREF, enabled = true))
+-            writer?.enqueue(encoder.writePref(ColmiCommandID.AUTO_HRV_PREF, enabled = true))
++            seededHrEnabled = null
++            seededSpo2 = null
++            seededStress = null
++            seededHrv = null
+         }
+         startHistorySync()
+     }
+@@ -230,9 +287,19 @@ class ColmiSyncEngine(
+      * the ring's reported interval.
+      */
+     override fun handleRawNotify(data: ByteArray) {
++        R11DisplayPreferences.decode(data)?.let { displayReply?.complete(it) }
++
+         // Realtime-HR rejection / fallback bookkeeping runs ahead of the seeding guard: both are
+         // live-measurement concerns, unrelated to whether a config seed is in progress.
+         val frame = ColmiPacket.validating(data)?.bytes
++        val waiting = prefExpected
++        if (frame != null && waiting != null && frame[0].toUByte() == waiting &&
++            (if (waiting == ColmiCommandID.AUTO_TEMP_PREF)
++                frame[1].toInt() == 3 && frame[2].toUByte() == ColmiCommandID.PREF_READ
++             else frame[1].toUByte() == ColmiCommandID.PREF_READ)) {
++            prefReply?.complete(frame.copyOf())
++        }
++
+         if (frame?.get(0)?.toUByte() == ColmiCommandID.REALTIME_HEART_RATE_ERROR) {
+             onRealtimeHeartRateRejected()
+             return
+@@ -277,9 +344,7 @@ class ColmiSyncEngine(
+         if (!seedingFromRing) return
+         decoder.decodeAutoHRPrefRead(data)?.let { readout ->
+             val interval = if (readout.intervalMinutes in 5..60) readout.intervalMinutes else 5
+-            if (!readout.enabled) {
+-                writer?.enqueue(encoder.autoHeartRate(enabled = true, intervalMinutes = interval))
+-            }
++            seededHrEnabled = readout.enabled
+             seededHrIntervalMinutes = interval
+             finishSeedingIfComplete()
+         }
+@@ -287,19 +352,33 @@ class ColmiSyncEngine(
+             seededTempEnabled = enabled
+             finishSeedingIfComplete()
+         }
++        if (frame != null && frame[1].toUByte() == ColmiCommandID.PREF_READ && frame[2].toInt() in 0..1) {
++            when (frame[0].toUByte()) {
++                ColmiCommandID.AUTO_SPO2_PREF -> seededSpo2 = frame[2].toInt() == 1
++                ColmiCommandID.AUTO_STRESS_PREF -> seededStress = frame[2].toInt() == 1
++                ColmiCommandID.AUTO_HRV_PREF -> seededHrv = frame[2].toInt() == 1
++                else -> Unit
++            }
++            finishSeedingIfComplete()
++        }
+     }
+ 
+     /** Once both prefs reported, adopt the seeded config and surface it for persistence. */
+     private fun finishSeedingIfComplete() {
+         val interval = seededHrIntervalMinutes ?: return
+         val tempEnabled = seededTempEnabled ?: return
++        val hr = seededHrEnabled ?: return
++        val spo2 = seededSpo2 ?: return
++        val stress = seededStress ?: return
++        val hrv = seededHrv ?: return
+         seedingFromRing = false
+         val settings = MeasurementSettings(
+-            hrEnabled = true, hrIntervalMinutes = interval,   // HR forced on (see handleRawNotify)
+-            spo2Enabled = true, stressEnabled = true, hrvEnabled = true,  // force-enabled at startup
++            hrEnabled = hr, hrIntervalMinutes = interval,
++            spo2Enabled = spo2, stressEnabled = stress, hrvEnabled = hrv,
+             temperatureEnabled = tempEnabled,
+         )
+         measurementSettings = settings
++        // Displayed in this connection only; do not persist as an explicit user save.
+         onConfigSeeded?.invoke(settings)
+     }
+ 
+diff --git a/app/src/main/java/com/pulseloop/ring/R11DisplayPreferences.kt b/app/src/main/java/com/pulseloop/ring/R11DisplayPreferences.kt
+new file mode 100644
+index 0000000..58d2d8b
+--- /dev/null
++++ b/app/src/main/java/com/pulseloop/ring/R11DisplayPreferences.kt
+@@ -0,0 +1,27 @@
++package com.pulseloop.ring
++
++/** R11C display preference, mirroring the verified 05 03/05 04 UART frames.
++ * This is not a firmware update; the reserved byte and schedule are preserved on edits. */
++data class R11DisplayPreferences(
++    val enabled: Int, val hand: Int, val brightness: Int, val reserved: Int,
++    val allDay: Int, val startHour: Int, val startMinute: Int, val endHour: Int, val endMinute: Int,
++) {
++    fun isValid(): Boolean = enabled in 1..2 && hand in 1..2 && brightness in 1..5 &&
++        reserved in 0..255 && allDay in 1..2 && startHour in 0..23 && endHour in 0..23 &&
++        startMinute in 0..59 && endMinute in 0..59
++
++    fun writeContent(): ByteArray {
++        require(isValid())
++        return intArrayOf(5, 4, enabled, hand, brightness, reserved, allDay,
++            startHour, startMinute, endHour, endMinute).map { it.toByte() }.toByteArray()
++    }
++    companion object {
++        fun readContent() = byteArrayOf(5, 3)
++        fun decode(frame: ByteArray): R11DisplayPreferences? {
++            val b = ColmiPacket.validating(frame)?.bytes?.map { it.toInt() and 255 } ?: return null
++            if (b[0] != 5 || b[1] != 3) return null
++            val got = R11DisplayPreferences(b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10])
++            return got.takeIf { it.isValid() }
++        }
++    }
++}
+diff --git a/app/src/main/java/com/pulseloop/ring/RingBLEClient.kt b/app/src/main/java/com/pulseloop/ring/RingBLEClient.kt
+index bb80747..d39b543 100644
+--- a/app/src/main/java/com/pulseloop/ring/RingBLEClient.kt
++++ b/app/src/main/java/com/pulseloop/ring/RingBLEClient.kt
+@@ -1898,7 +1898,8 @@ class RingBLEClient(
+                     service.getCharacteristic(FW_REV_UUID)?.let { enqueueOp(GattOp.Read(it)) }
+                 }
+                 service.getCharacteristic(fwUuid)?.let { enqueueOp(GattOp.Read(it)) }
+-                service.getCharacteristic(swUuid)?.let { enqueueOp(GattOp.Read(it)) }
++                // R11C: firmware (2A26), not software revision (2A28).
++                if (_state.value.activeWearableModelID != "colmi-r11") service.getCharacteristic(swUuid)?.let { enqueueOp(GattOp.Read(it)) }
+             }
+         }
+ 
+@@ -1927,7 +1928,7 @@ class RingBLEClient(
+             } else if (characteristic.uuid == FW_REV_UUID ||
+                        characteristic.uuid.toString().startsWith("00002a26") ||
+                        characteristic.uuid.toString().startsWith("00002a28")) {
+-                val fw = value?.let { String(it) }?.trim()
++                val fw = value?.let { String(it) }?.trim { it <= ' ' }
+                 if (fw != null && fw.isNotEmpty()) {
+                     updateState { copy(firmwareVersion = fw) }
+                     onFirmwareRead?.invoke(fw)
+diff --git a/app/src/main/java/com/pulseloop/service/RingSyncCoordinator.kt b/app/src/main/java/com/pulseloop/service/RingSyncCoordinator.kt
+index 2156eea..9bbbcaa 100644
+--- a/app/src/main/java/com/pulseloop/service/RingSyncCoordinator.kt
++++ b/app/src/main/java/com/pulseloop/service/RingSyncCoordinator.kt
+@@ -335,6 +335,16 @@ class RingSyncCoordinator(
+         }
+     }
+ 
++    /** For R11C only: explicit Save sends settings and verifies the real pref readbacks. */
++    suspend fun applyAndVerifyR11MeasurementSettings(): Boolean {
++        val c = engine as? com.pulseloop.ring.ColmiSyncEngine ?: return false
++        if (!isConnected || client.state.value.activeWearableModelID != "colmi-r11" || spotMeasureInProgress || workoutHRActive) return false
++        val wanted = loadMeasurementSettings() ?: return false
++        c.applyMeasurementSettings(wanted)
++        delay(350)
++        return engine === c && isConnected && c.verifyMeasurementSettings(wanted)
++    }
++
+     /** Live push of the profile-backed user-preferences command (Colmi 0x02-equivalent). */
+     fun applyUserProfileToRing() {
+         if (!isConnected) return
+diff --git a/app/src/main/java/com/pulseloop/service/RingSyncWorker.kt b/app/src/main/java/com/pulseloop/service/RingSyncWorker.kt
+index 24c5b5b..7d78729 100644
+--- a/app/src/main/java/com/pulseloop/service/RingSyncWorker.kt
++++ b/app/src/main/java/com/pulseloop/service/RingSyncWorker.kt
+@@ -12,6 +12,13 @@ import com.pulseloop.ring.RingBLEClient
+ import com.pulseloop.ring.RingConnectionState
+ import com.pulseloop.settings.ApiKeyStore
+ import kotlinx.coroutines.delay
++import kotlinx.coroutines.coroutineScope
++import kotlinx.coroutines.launch
++import kotlinx.coroutines.CoroutineStart
++import kotlinx.coroutines.flow.collect
++import com.pulseloop.ring.ColmiSyncEngine
++import com.pulseloop.ring.SpotVital
++import com.pulseloop.ring.MeasurementKind
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.withContext
+ import kotlinx.coroutines.withTimeout
+@@ -105,10 +112,14 @@ class RingSyncWorker(
+         // defaults, so ring-side settings from the official app are preserved.
+         val measurementSettings = loadPersistedMeasurementSettings(db)
+         val profileValues = loadPersistedUserProfile(db, keyStore)
++        val temps = applicationContext.getSharedPreferences("r11_daily_temperature", Context.MODE_PRIVATE)
++        val today = java.time.LocalDate.now().toString()
++        val doTemp = device.wearableModelID == "colmi-r11" && measurementSettings?.temperatureEnabled == true &&
++            temps.getBoolean("enabled", false) && temps.getString("attempted", null) != today
+ 
+         isSyncing = true
+         return try {
+-            withTimeout(SYNC_TIMEOUT_SECONDS * 1000L) {
++            withTimeout((if (doTemp) 145L else SYNC_TIMEOUT_SECONDS) * 1000L) {
+                 // Connect to last-known ring
+                 if (!bleClient.hasPermissions()) return@withTimeout Result.success()
+ 
+@@ -142,6 +153,20 @@ class RingSyncWorker(
+                     if (isAppForeground()) return@withTimeout Result.success()
+                 }
+ 
++                if (doTemp) {
++                    val e = bleClient.syncEngine as? ColmiSyncEngine
++                    // Allow history to finish before occupying the optical stream.
++                    repeat(30) {
++                        if (isAppForeground()) return@withTimeout Result.success()
++                        if (e?.historySyncComplete != true) delay(1_000)
++                    }
++                    val dayStart = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
++                    if (e?.historySyncComplete == true && !isAppForeground() &&
++                        db.measurementDao().rangeReal(MeasurementKind.TEMPERATURE.name, dayStart, System.currentTimeMillis()).isEmpty()) {
++                        temps.edit().putString("attempted", today).apply()
++                        dailyTemperature(bleClient, e)
++                    }
++                }
+                 // Health Connect export trigger (Phase 1): the background sync has streamed its
+                 // data — run the (debounced) export pass. The foreground path triggers the same
+                 // worker via the SyncProgress("done") event, so both sync owners cover it.
+@@ -167,6 +192,41 @@ class RingSyncWorker(
+         }
+     }
+ 
++    private suspend fun dailyTemperature(client: RingBLEClient, engine: ColmiSyncEngine) = coroutineScope {
++        val window = SpotVitalWindow()
++        window.begin(SpotVital.TEMPERATURE)
++        val noReading = java.util.concurrent.atomic.AtomicBoolean(false)
++        val collector = launch(start = CoroutineStart.UNDISPATCHED) {
++            PulseEventBus.events.collect { event ->
++                when (event) {
++                    is PulseEvent.SpotVitalSample -> if (event.vital == SpotVital.TEMPERATURE)
++                        window.collect(event.vital, event.value, event.timestamp.toEpochMilli())
++                    is PulseEvent.SpotVitalNoReading -> if (event.vital == SpotVital.TEMPERATURE) noReading.set(true)
++                    else -> Unit
++                }
++            }
++        }
++        var accepted: Double? = null
++        try {
++            engine.startSpotVital(SpotVital.TEMPERATURE)
++            for (i in 0 until 150) {
++                if (isAppForeground() || noReading.get() || client.state.value.connectionState != RingConnectionState.CONNECTED) break
++                if (window.isSettled(System.currentTimeMillis())) {
++                    accepted = window.settled; break
++                }
++                delay(500)
++            }
++        } finally {
++            engine.stopSpotVital(SpotVital.TEMPERATURE, accepted)
++            collector.cancel()
++            // Give the serialized GATT queue time to send the stop before disconnecting.
++            withContext(kotlinx.coroutines.NonCancellable) { delay(500) }
++        }
++        if (!isAppForeground() && accepted != null) {
++            PulseEventBus.publishBlocking(PulseEvent.TemperatureSample(accepted, java.time.Instant.now()))
++        }
++    }
++
+     private suspend fun isAppForeground(): Boolean = withContext(Dispatchers.Main.immediate) {
+         ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+     }
+diff --git a/app/src/main/java/com/pulseloop/ui/PulseLoopApp.kt b/app/src/main/java/com/pulseloop/ui/PulseLoopApp.kt
+index 8f4fe6d..aa82fc5 100644
+--- a/app/src/main/java/com/pulseloop/ui/PulseLoopApp.kt
++++ b/app/src/main/java/com/pulseloop/ui/PulseLoopApp.kt
+@@ -346,7 +346,7 @@ fun PulseLoopApp() {
+         val updateLifecycleOwner = LocalLifecycleOwner.current
+         DisposableEffect(updateLifecycleOwner) {
+             val observer = LifecycleEventObserver { _, event ->
+-                if (event == Lifecycle.Event.ON_START) {
++                if (false && event == Lifecycle.Event.ON_START) {
+                     updateScope.launch {
+                         val info = (com.pulseloop.update.UpdateChecker.check(context)
+                             as? com.pulseloop.update.UpdateCheckResult.UpdateAvailable)?.info
+@@ -618,6 +618,9 @@ fun PulseLoopApp() {
+                         onBack = { navController.popBackStack() },
+                     )
+                 }
++                paddedComposable("settings/r11-display") {
++                    R11DisplaySettingsScreen(bleClient, coordinator, onBack = { navController.popBackStack() })
++                }
+                 paddedComposable("settings/measurement") {
+                     MeasurementSettingsScreen(coordinator, onBack = { navController.popBackStack() })
+                 }
+diff --git a/app/src/main/java/com/pulseloop/ui/components/DeviceHeroCard.kt b/app/src/main/java/com/pulseloop/ui/components/DeviceHeroCard.kt
+index 9329bae..69bb2ed 100644
+--- a/app/src/main/java/com/pulseloop/ui/components/DeviceHeroCard.kt
++++ b/app/src/main/java/com/pulseloop/ui/components/DeviceHeroCard.kt
+@@ -106,6 +106,9 @@ fun DeviceHeroCard(
+                     color = status.statusTint,
+                     maxLines = 1,
+                 )
++                (bleState.firmwareVersion ?: storedDevice?.firmwareVersion)?.let { firmware ->
++                    Text("Firmware: $firmware", fontSize = 12.sp, color = PulseColors.textSecondary)
++                }
+                 status.syncText?.let { syncText ->
+                     Text(
+                         syncText,
+diff --git a/app/src/main/java/com/pulseloop/ui/screens/OnboardingScreen.kt b/app/src/main/java/com/pulseloop/ui/screens/OnboardingScreen.kt
+index 15a32af..3b27c79 100644
+--- a/app/src/main/java/com/pulseloop/ui/screens/OnboardingScreen.kt
++++ b/app/src/main/java/com/pulseloop/ui/screens/OnboardingScreen.kt
+@@ -300,7 +300,7 @@ private fun WelcomeStep(getStarted: () -> Unit, exploreWithoutRing: () -> Unit)
+         },
+     ) {
+         Image(
+-            painter = painterResource(R.drawable.pulseloop_logo),
++            painter = painterResource(R.drawable.newsons_electronics_logo),
+             contentDescription = null,
+             modifier = Modifier
+                 .size(92.dp)
+diff --git a/app/src/main/java/com/pulseloop/ui/screens/R11DisplaySettingsScreen.kt b/app/src/main/java/com/pulseloop/ui/screens/R11DisplaySettingsScreen.kt
+new file mode 100644
+index 0000000..cf822d1
+--- /dev/null
++++ b/app/src/main/java/com/pulseloop/ui/screens/R11DisplaySettingsScreen.kt
+@@ -0,0 +1,102 @@
++package com.pulseloop.ui.screens
++
++import androidx.compose.foundation.layout.*
++import androidx.compose.foundation.text.KeyboardOptions
++import androidx.compose.material3.*
++import androidx.compose.runtime.*
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.text.input.KeyboardType
++import androidx.compose.ui.unit.dp
++import com.pulseloop.ring.ColmiSyncEngine
++import com.pulseloop.ring.R11DisplayPreferences
++import com.pulseloop.ring.RingBLEClient
++import com.pulseloop.ring.RingConnectionState
++import com.pulseloop.service.RingSyncCoordinator
++import com.pulseloop.ui.theme.PulseColors
++import kotlinx.coroutines.launch
++
++@Composable
++fun R11DisplaySettingsScreen(client: RingBLEClient, coordinator: RingSyncCoordinator?, onBack: () -> Unit) {
++    val ble = client.state.collectAsState().value
++    val scope = rememberCoroutineScope()
++    val engine = client.syncEngine as? ColmiSyncEngine
++    val available = ble.connectionState == RingConnectionState.CONNECTED && ble.activeWearableModelID == "colmi-r11" && engine != null
++    var observed by remember(engine) { mutableStateOf<R11DisplayPreferences?>(null) }
++    var draft by remember(engine) { mutableStateOf<R11DisplayPreferences?>(null) }
++    var busy by remember { mutableStateOf(false) }
++    var status by remember { mutableStateOf("Read the actual settings before changing them.") }
++    var confirmed by remember { mutableStateOf<Boolean?>(null) }
++    var start by remember { mutableStateOf("") }
++    var end by remember { mutableStateOf("") }
++    fun setReadback(value: R11DisplayPreferences) {
++        observed = value
++        draft = value
++        start = "%02d:%02d".format(value.startHour, value.startMinute)
++        end = "%02d:%02d".format(value.endHour, value.endMinute)
++    }
++    fun idle(): Boolean = available && engine?.historySyncComplete == true && coordinator?.workoutHRActive != true && coordinator?.spotMeasureInProgress != true
++    SettingsSubScreen("Display settings", onBack) {
++        Card(Modifier.fillMaxWidth()) {
++            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
++                Text("R11C display", style = MaterialTheme.typography.titleMedium)
++                Text("Read current ring settings, edit, and apply. A green check requires a matching Bluetooth readback.")
++                Text("Firmware: " + (ble.firmwareVersion ?: "Not reported"))
++                Button(enabled = available && !busy, onClick = {
++                    scope.launch {
++                        busy = true; confirmed = null; status = "Reading settings…"
++                        try {
++                            val got = if (idle()) engine?.readDisplayPreferences() else null
++                            if (got != null) { setReadback(got); status = "Read from ring" }
++                            else { observed = null; draft = null; status = "No valid reply. No changes sent."; confirmed = false }
++                        } finally { busy = false }
++                    }
++                }) { Text("Read from ring") }
++                draft?.let { d ->
++                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
++                        Text("Display")
++                        Switch(checked = d.enabled == 1, enabled = !busy, onCheckedChange = { draft = d.copy(enabled = if (it) 1 else 2); confirmed = null })
++                    }
++                    Text("Hand orientation")
++                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++                        OutlinedButton(onClick = { draft = d.copy(hand = 1); confirmed = null }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(if (d.hand == 1) "✓ Left" else "Left") }
++                        OutlinedButton(onClick = { draft = d.copy(hand = 2); confirmed = null }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(if (d.hand == 2) "✓ Right" else "Right") }
++                    }
++                    Text("Brightness: ${d.brightness}")
++                    Slider(value = d.brightness.toFloat(), onValueChange = { draft = d.copy(brightness = kotlin.math.round(it).toInt()); confirmed = null }, valueRange = 1f..5f, steps = 3, enabled = !busy)
++                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
++                        Text("All day")
++                        Switch(checked = d.allDay == 2, onCheckedChange = { draft = d.copy(allDay = if (it) 2 else 1); confirmed = null }, enabled = !busy)
++                    }
++                    if (d.allDay != 2) {
++                        OutlinedTextField(start, { start = it; confirmed = null }, label = { Text("Start (HH:mm)") }, singleLine = true, enabled = !busy)
++                        OutlinedTextField(end, { end = it; confirmed = null }, label = { Text("End (HH:mm)") }, singleLine = true, enabled = !busy)
++                    }
++                    Button(enabled = !busy && available && observed != null, onClick = {
++                        val a = start.split(":").map { it.toIntOrNull() }
++                        val b = end.split(":").map { it.toIntOrNull() }
++                        if (a.size != 2 || b.size != 2 || a.any { it == null } || b.any { it == null }) {
++                            status = "Enter valid times (HH:mm)."; confirmed = false
++                        } else {
++                            val wanted = d.copy(startHour = a[0]!!, startMinute = a[1]!!, endHour = b[0]!!, endMinute = b[1]!!)
++                            if (!wanted.isValid()) { status = "Invalid settings."; confirmed = false }
++                            else scope.launch {
++                                busy = true; status = "Applying and verifying…"; confirmed = null
++                                try {
++                                    val got = if (idle()) engine?.applyDisplayPreferences(wanted) else null
++                                    confirmed = got == wanted
++                                    if (got != null) setReadback(got) else observed = null
++                                    status = if (got == wanted) "✓ Ring confirmed the new settings" else "✗ Write not confirmed. Read the current settings and retry."
++                                } finally { busy = false }
++                            }
++                        }
++                    }) { Text("Apply to ring") }
++                }
++                OutlinedButton(enabled = available && !busy, onClick = {
++                    if (idle()) { engine?.syncDisplayClock(); confirmed = null; status = "Clock command queued; verify the time on the ring." }
++                }) { Text("Sync ring clock") }
++                Text(status, color = when (confirmed) { true -> PulseColors.success; false -> PulseColors.danger; null -> PulseColors.textSecondary })
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/com/pulseloop/ui/screens/SettingsScreen.kt b/app/src/main/java/com/pulseloop/ui/screens/SettingsScreen.kt
+index 90ac18c..ab38be1 100644
+--- a/app/src/main/java/com/pulseloop/ui/screens/SettingsScreen.kt
++++ b/app/src/main/java/com/pulseloop/ui/screens/SettingsScreen.kt
+@@ -183,6 +183,11 @@ fun SettingsScreen(
+                         navigate("settings/measurement")
+                     })
+                 }
++                if ((bleState.activeWearableModelID ?: storedDevice?.wearableModelID) == "colmi-r11") {
++                    add(SettingsRowItem(Icons.Filled.DisplaySettings, PulseColors.info, "Display settings") {
++                        navigate("settings/r11-display")
++                    })
++                }
+             },
+         )
+ 
+@@ -305,15 +310,9 @@ fun SettingsScreen(
+                 add(SettingsRowItem(Icons.Filled.Shield, PulseColors.success, stringResource(R.string.settings_privacy)) {
+                     navigate("settings/privacy")
+                 })
+-                add(SettingsRowItem(Icons.Filled.TrendingUp, PulseColors.calories, "Strava") {
+-                    navigate("settings/strava")
+-                })
+                 add(SettingsRowItem(Icons.Filled.Sync, PulseColors.success, "Health Connect") {
+                     navigate("settings/health-connect")
+                 })
+-                add(SettingsRowItem(Icons.Filled.Hub, PulseColors.info, stringResource(R.string.mqtt_row_title)) {
+-                    navigate("settings/mqtt")
+-                })
+                 add(SettingsRowItem(Icons.Filled.Info, PulseColors.textMuted, stringResource(R.string.settings_about_app)) {
+                     navigate("settings/about")
+                 })
+diff --git a/app/src/main/java/com/pulseloop/ui/screens/SettingsSubScreens.kt b/app/src/main/java/com/pulseloop/ui/screens/SettingsSubScreens.kt
+index 67b051c..937a065 100644
+--- a/app/src/main/java/com/pulseloop/ui/screens/SettingsSubScreens.kt
++++ b/app/src/main/java/com/pulseloop/ui/screens/SettingsSubScreens.kt
+@@ -1543,6 +1543,7 @@ fun MeasurementSettingsScreen(coordinator: RingSyncCoordinator?, onBack: () -> U
+     var cfgHideEstimatedSpo2 by remember { mutableStateOf(true) }
+     var cfgLoaded by remember { mutableStateOf(false) }
+     var cfgSavedMsg by remember { mutableStateOf<String?>(null) }
++    var cfgSaving by remember { mutableStateOf(false) }
+ 
+     LaunchedEffect(device?.id, device?.capabilitiesRaw) {
+         val id = device?.id ?: return@LaunchedEffect
+@@ -1571,7 +1572,37 @@ fun MeasurementSettingsScreen(coordinator: RingSyncCoordinator?, onBack: () -> U
+         }
+     }
+ 
++    val dailyTempPrefs = remember { context.getSharedPreferences("r11_daily_temperature", android.content.Context.MODE_PRIVATE) }
++    var dailyTemp by remember { mutableStateOf(dailyTempPrefs.getBoolean("enabled", false)) }
++    val syncStore = remember { com.pulseloop.mqtt.MqttPrefsStore.get(context) }
++    val syncIntervals = listOf(15, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720)
++    var syncChoice by remember { mutableIntStateOf(syncIntervals.indices.minByOrNull { kotlin.math.abs(syncIntervals[it] - syncStore.current.effectiveSyncIntervalMinutes) } ?: 1) }
+     SettingsSubScreen(title = stringResource(R.string.settings_measurement), onBack = onBack) {
++        Card(Modifier.fillMaxWidth()) {
++            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
++                Text("Background sync", style = MaterialTheme.typography.titleMedium)
++                Text("Separate from the ring’s measurement frequency. Android may delay or skip runs to conserve the phone’s battery.")
++                Text("Every ${syncIntervals[syncChoice]} minutes")
++                Slider(value = syncChoice.toFloat(), onValueChange = { syncChoice = kotlin.math.round(it).toInt() },
++                    valueRange = 0f..syncIntervals.lastIndex.toFloat(), steps = syncIntervals.size - 2,
++                    onValueChangeFinished = {
++                        val mins = syncIntervals[syncChoice]
++                        syncStore.update { it.copy(syncIntervalMinutes = mins) }
++                        com.pulseloop.service.RingSyncWorker.schedule(context, mins, androidx.work.ExistingPeriodicWorkPolicy.UPDATE)
++                    })
++                if (device?.wearableModelID == "colmi-r11") {
++                    HorizontalDivider()
++                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
++                        Text("Daily temperature fallback")
++                        Switch(checked = dailyTemp, onCheckedChange = {
++                            dailyTemp = it; dailyTempPrefs.edit().putBoolean("enabled", it).apply()
++                        })
++                    }
++                    Text("When temperature monitoring is enabled and no genuine reading exists today, try one background spot measurement. Requires the ring to be worn and connected; Android may delay or skip it.")
++                }
++            }
++        }
++
+         Card(Modifier.fillMaxWidth()) {
+             Column(Modifier.padding(16.dp)) {
+                 Text(stringResource(R.string.measurement_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+@@ -1689,9 +1720,11 @@ fun MeasurementSettingsScreen(coordinator: RingSyncCoordinator?, onBack: () -> U
+ 
+                     Spacer(Modifier.height(12.dp))
+                     Button(
+-                        enabled = cfgLoaded,
++                        enabled = cfgLoaded && !cfgSaving,
+                         onClick = {
+                             scope.launch {
++                                cfgSaving = true
++                                try {
+                                 db.deviceMeasurementConfigDao().upsert(
+                                     com.pulseloop.data.entity.DeviceMeasurementConfigEntity(
+                                         deviceId = device.id,
+@@ -1706,20 +1739,27 @@ fun MeasurementSettingsScreen(coordinator: RingSyncCoordinator?, onBack: () -> U
+                                         updatedAt = System.currentTimeMillis(),
+                                     )
+                                 )
+-                                coordinator?.applyMeasurementSettings()
++                                val r11 = device.wearableModelID == "colmi-r11"
++                                val verified = if (r11 && coordinator?.isConnected == true) coordinator.applyAndVerifyR11MeasurementSettings() else false
++                                if (!r11) coordinator?.applyMeasurementSettings()
+                                 scheduledSpo2Prefs.enabled = cfgAppSpo2 && supportsScheduledSpo2
+                                 scheduledSpo2Prefs.intervalMinutes = cfgAppSpo2Interval
+                                 scheduledSpo2Prefs.hideEstimated = cfgHideEstimatedSpo2
+                                 ScheduledSpo2Worker.reschedule(context.applicationContext)
+-                                cfgSavedMsg = if (coordinator?.isConnected == true)
+-                                    context.getString(R.string.status_saved_sent) else context.getString(R.string.status_saved_pending)
++                                cfgSavedMsg = when {
++                                    verified -> "✓ Ring confirmed all measurement settings."
++                                    r11 && coordinator?.isConnected == true -> "✗ Saved locally; ring did not confirm every setting. Read/retry."
++                                    coordinator?.isConnected == true -> "Settings saved locally; write submitted (ring not yet verified)."
++                                    else -> "Saved locally. Reconnect and press Save to apply."
++                                }
++                                } finally { cfgSaving = false }
+                             }
+                         },
+                         modifier = Modifier.fillMaxWidth(),
+                     ) { Text(stringResource(R.string.measurement_save)) }
+                     cfgSavedMsg?.let {
+                         Spacer(Modifier.height(6.dp))
+-                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
++                        Text(it, style = MaterialTheme.typography.bodySmall, color = when { it.startsWith("✓") -> PulseColors.success; it.startsWith("✗") -> PulseColors.danger; else -> PulseColors.textSecondary })
+                     }
+                 }
+             }
+@@ -2231,6 +2271,18 @@ private fun BatteryHistorySection(db: PulseLoopDatabase) {
+                 )
+                 Spacer(Modifier.height(10.dp))
+                 BatteryRuntimeEstimate(samples)
++                val charges = samples.zipWithNext().filter { (a, b) -> b.value > a.value }
++                if (charges.isNotEmpty()) {
++                    Spacer(Modifier.height(12.dp))
++                    Text("Observed battery increases", style = MaterialTheme.typography.titleSmall)
++                    for ((before, after) in charges.takeLast(5).reversed()) {
++                        val minutes = ((after.timestampMs - before.timestampMs) / 60_000).coerceAtLeast(0)
++                        Text("${before.value.toInt()}% → ${after.value.toInt()}% in ${minutes} min between readings", style = MaterialTheme.typography.bodySmall)
++                    }
++                    Text("An observation window, not measured charger-on time.", color = PulseColors.textMuted,
++                        style = MaterialTheme.typography.bodySmall)
++                }
++
+             }
+         }
+     }
+@@ -2807,7 +2859,7 @@ fun AboutSettingsScreen(onOpenDebug: () -> Unit, onBack: () -> Unit) {
+                 Text(stringResource(R.string.about_version), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                 Spacer(Modifier.height(4.dp))
+                 Text(
+-                    "PulseLoop v${com.pulseloop.BuildConfig.VERSION_NAME} (${com.pulseloop.BuildConfig.VERSION_CODE})",
++                    "Smart Ring (R11) v${com.pulseloop.BuildConfig.VERSION_NAME} (${com.pulseloop.BuildConfig.VERSION_CODE})",
+                     style = MaterialTheme.typography.bodyMedium,
+                 )
+             }
+@@ -2815,7 +2867,9 @@ fun AboutSettingsScreen(onOpenDebug: () -> Unit, onBack: () -> Unit) {
+ 
+         Card(Modifier.fillMaxWidth()) {
+             Column(Modifier.padding(16.dp)) {
+-                Text("PulseLoop", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
++                Text("Smart Ring (R11)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
++                androidx.compose.foundation.Image(painter = androidx.compose.ui.res.painterResource(R.drawable.newsons_electronics_logo), contentDescription = "Newson’s Electronics logo", modifier = Modifier.size(92.dp))
++                Text("By Newson’s Electronics", style = MaterialTheme.typography.bodyMedium)
+                 Spacer(Modifier.height(4.dp))
+                 Text(
+                     stringResource(R.string.about_description),
+@@ -2823,7 +2877,13 @@ fun AboutSettingsScreen(onOpenDebug: () -> Unit, onBack: () -> Unit) {
+                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                 )
+                 Spacer(Modifier.height(12.dp))
+-                com.pulseloop.update.CheckForUpdatesButton()
++                for ((label, address) in listOf(
++                    "YouTube · Newson’s Electronics" to "https://www.youtube.com/@NewsonsElectronics",
++                    "Instructables · NewsonsElectronics" to "https://www.instructables.com/member/NewsonsElectronics/",
++                    "GitHub · NewsonsElectronics" to "https://github.com/NewsonsElectronics"
++                )) {
++                    TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address))) } }) { Text(label) }
++                }
+             }
+         }
+ 
+diff --git a/app/src/main/res/drawable-nodpi/newsons_electronics_logo.png b/app/src/main/res/drawable-nodpi/newsons_electronics_logo.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..71e93dc60ae98ab3983061531b2cd879f1aa391b
+GIT binary patch
+literal 9981
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/app/src/main/res/values-v31/themes.xml b/app/src/main/res/values-v31/themes.xml
+new file mode 100644
+index 0000000..cccd558
+--- /dev/null
++++ b/app/src/main/res/values-v31/themes.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <style name="SmartRingTheme" parent="android:style/Theme.Material.Light.NoActionBar">
++        <item name="android:windowSplashScreenBackground">#11141b</item>
++        <item name="android:windowSplashScreenAnimatedIcon">@drawable/newsons_electronics_logo</item>
++    </style>
++</resources>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 2012bc1..7db4a5a 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -6,7 +6,7 @@
+     <string name="coach_language">English</string>
+     <!-- Launcher label. Overridden to "PulseLoop Debug" in the debug source set so a debug
+          build (com.pulseloop.debug) is visually distinct from a release install on the same phone. -->
+-    <string name="app_name">PulseLoop</string>
++    <string name="app_name">Smart Ring (R11)</string>
+ 
+     <!-- Home-screen widgets (iOS #44). -->
+     <string name="widget_activity_label">Daily Activity</string>
+@@ -347,10 +347,10 @@
+     </plurals>
+     <string name="settings_about">About</string>
+     <string name="about_version">Version</string>
+-    <string name="about_description">An LLM-native health app that turns a cheap Bluetooth smart ring into a real, conversational health tracker. It talks to the ring directly over Bluetooth — no vendor cloud, no account — and layers an AI coach on top of your own data.</string>
++    <string name="about_description">A native Bluetooth health tracker by Newson’s Electronics for the R11C smart ring. Core tracking is local and offline; the optional AI coach can connect to your own Ollama server.</string>
+     <string name="about_source">Source on GitHub</string>
+     <string name="about_license">License</string>
+-    <string name="about_license_body">Open-source health tracker. Ported from iOS.\nCC BY 4.0 · Free to share and adapt, including commercially, with appropriate credit.</string>
++    <string name="about_license_body">Adapted from PulseLoopAndroid v2.13.0+97 by foureight84; changes by Newson’s Electronics. Ring artwork from PulseLoop.\nCC BY 4.0 · Free to share and adapt, including commercially, with appropriate credit.</string>
+     <string name="settings_nutrition">Nutrition</string>
+     <string name="nutrition_enable">Enable Nutrition Tracking</string>
+     <string name="nutrition_enable_desc">Log meals and track calories &amp; macros</string>
+@@ -442,7 +442,7 @@
+     <string name="settings_metrics">Metrics</string>
+     <string name="settings_resources">Resources</string>
+     <string name="settings_developer">Developer</string>
+-    <string name="settings_about_app">About PulseLoop</string>
++    <string name="settings_about_app">About Smart Ring (R11)</string>
+     <string name="today_recap_title">Want a recap?</string>
+     <string name="today_recap_body">Want a summary from the latest ring context? Tap to open the coach.</string>
+     <string name="tile_steps">STEPS</string>
+@@ -612,7 +612,7 @@
+     <string name="welcome_activity_desc">Live workout tracking</string>
+     <string name="onboarding_get_started">Get started</string>
+     <string name="onboarding_explore">Explore without ring</string>
+-    <string name="onboarding_setup_title">Set up PulseLoop</string>
++    <string name="onboarding_setup_title">Set up Smart Ring (R11)</string>
+     <string name="onboarding_setup_subtitle">Your health, on your terms — no subscription, no cloud.</string>
+     <string name="action_continue">Continue</string>
+     <string name="onboarding_profile">Profile</string>
+@@ -624,7 +624,7 @@
+     <string name="milestone_first_sync_desc">Sleep stages and nightly trends</string>
+     <string name="milestone_days">Days 3–7</string>
+     <string name="milestone_days_desc">Your personalized baseline unlocks</string>
+-    <string name="onboarding_start_using">Start using PulseLoop</string>
++    <string name="onboarding_start_using">Start using Smart Ring (R11)</string>
+     <string name="onboarding_done_title">You\'re all set</string>
+     <string name="onboarding_done_subtitle">Wear your ring today. Your baseline builds from here.</string>
+     <string name="onboarding_learns">PulseLoop learns your baseline over time</string>
+diff --git a/app/src/main/res/values/themes.xml b/app/src/main/res/values/themes.xml
+new file mode 100644
+index 0000000..3e82de5
+--- /dev/null
++++ b/app/src/main/res/values/themes.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <style name="SmartRingTheme" parent="android:style/Theme.Material.Light.NoActionBar">
++    </style>
++</resources>
+diff --git a/app/src/test/java/com/pulseloop/ring/R11DisplayPreferencesTest.kt b/app/src/test/java/com/pulseloop/ring/R11DisplayPreferencesTest.kt
+new file mode 100644
+index 0000000..68978fc
+--- /dev/null
++++ b/app/src/test/java/com/pulseloop/ring/R11DisplayPreferencesTest.kt
+@@ -0,0 +1,20 @@
++package com.pulseloop.ring
++import org.junit.Assert.*
++import org.junit.Test
++class R11DisplayPreferencesTest {
++    @Test fun validDisplayReadAndWrite() {
++        val frame = ColmiPacket.frame(byteArrayOf(5,3,1,2,4,5,2,22,0,7,0))
++        val actual = R11DisplayPreferences.decode(frame)!!
++        assertEquals(4, actual.brightness)
++        assertEquals(2, actual.allDay)
++        assertArrayEquals(byteArrayOf(5,4,1,2,4,5,2,22,0,7,0), actual.writeContent())
++    }
++    @Test fun refusesInvalidReadbacks() {
++        val ack = ColmiPacket.frame(byteArrayOf(5,4,1,2,4,5,2,22,0,7,0))
++        assertNull(R11DisplayPreferences.decode(ack))
++        assertNull(R11DisplayPreferences.decode(ColmiPacket.frame(byteArrayOf(5,3,1,2,0,5,2,22,0,7,0))))
++        val corrupt = ColmiPacket.frame(byteArrayOf(5,3,1,2,4,5,2,22,0,7,0))
++        corrupt[15] = 0
++        assertNull(R11DisplayPreferences.decode(corrupt))
++    }
++}
