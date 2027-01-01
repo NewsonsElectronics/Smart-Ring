@@ -50,7 +50,8 @@ jobs:
           test -n "$apk"
           cp "$apk" ../native-output/Smart-Ring-R11-V1-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs ../native-output/Smart-Ring-R11-V1-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ../native-output/Smart-Ring-R11-V1-debug.apk | head -8
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ../native-output/Smart-Ring-R11-V1-debug.apk > ../native-output/badging.txt
+          head -8 ../native-output/badging.txt
           cd ../native-output
           sha256sum Smart-Ring-R11-V1-debug.apk > SHA256SUMS.txt
       - name: Upload installable APK
