@@ -3,7 +3,7 @@
 Newson's Electronics — health tracking and Bluetooth LE reverse-engineering tools for R11C-family smart rings.
 
 - **Health app V18:** [Open the app](https://newsonselectronics.github.io/Smart-Ring/). The homepage redirects to the existing installable PWA at `app/`, preserving its settings and installed shortcut.
-- **Command tester V7:** [Open tester.html](https://newsonselectronics.github.io/Smart-Ring/tester.html). The tester remains a separate development tool.
+- **Command tester V8:** [Open tester.html](https://newsonselectronics.github.io/Smart-Ring/tester.html). The tester remains a separate development tool.
 - **Android V3 test APK:** [Download Smart Ring R11 V3](https://github.com/NewsonsElectronics/Smart-Ring/raw/refs/heads/main/android/Smart-Ring-R11-V3.apk) · [V3 source](android/Smart-Ring-R11-V3-Source.zip). This updates V2 in place and remains a test build.
 - **Earlier native Android V1:** [Releases](https://github.com/NewsonsElectronics/Smart-Ring/releases) · [native source adaptation](native/README.md).
 
@@ -16,7 +16,7 @@ Git history tracks approved revisions.
 3. Press Connect and select your R11C ring.
 4. Test individual commands, inspect the response, and export the diagnostic log for private analysis. Run All is intended for read-only presets.
 
-The tester reads battery, device identity, history and settings; it also provides individual live measurements, display and monitoring settings, and raw command diagnostics. It does not automatically upload firmware. Do not send unknown commands or flash an unmatched BIN.
+The tester reads battery, device identity, history and settings, including QRing 1.0.1.191 battery-saving and HRV interval commands. It also provides individual live measurements, display and monitoring settings, and raw command diagnostics. The firmware debugger inspects local BIN headers, checks SHA-256 and decodes captured OTA frames offline. It does not transmit OTA frames. Do not send unknown commands or flash an unmatched BIN.
 
 See [Command reference](COMMANDS.md) for packet formats and verification status. This is a personal electronics research tool, not medical software. Readings and derived values are provisional unless independently validated.
 
