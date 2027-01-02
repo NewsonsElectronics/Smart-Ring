@@ -1,10 +1,22 @@
-# Smart Ring (R11)
+# Smart Ring (R11C)
 
-Newson's Electronics — health tracking and Bluetooth LE reverse-engineering tools for R11C-family smart rings.
+Newson's Electronics — reverse engineering an affordable R11C smart ring and creating a custom app for local health data, efficient syncing, battery management, display controls and local AI analysis.
+
+**Instructables:** *I Hacked My Smart Ring, So Can You* — a three-chapter guide by [NewsonsElectronics](https://www.instructables.com/member/NewsonsElectronics/). The article is being prepared for publication.
+
+## Project chapters
+
+| Chapter | Files |
+| --- | --- |
+| [1. Hardware](hardware/) | Teardown, component table and datasheet references |
+| [2. Firmware](firmware/) | Firmware research files and [Bluetooth command reference](COMMANDS.md) |
+| [3. Software](software/) | Latest Android app, web app and command tester |
+
+## Downloads and tools
 
 - **Health app V18:** [Open the app](https://newsonselectronics.github.io/Smart-Ring/). The homepage redirects to the existing installable PWA at `app/`, preserving its settings and installed shortcut.
 - **Command tester V8:** [Open tester.html](https://newsonselectronics.github.io/Smart-Ring/tester.html). The tester remains a separate development tool.
-- **Android V9 test APK:** [Download Smart Ring V9](https://github.com/NewsonsElectronics/Smart-Ring/raw/refs/heads/main/android/Smart-Ring-R11-V9.apk) · [V9 source](android/Smart-Ring-R11-V9-Source.zip). Install over V2–V8 to retain local data. Native local Ollama connection, 12/24-hour display settings, APP Sync and HRV on/off, with V8 sleep and full history updates. Mocked tests passed; physical APK testing pending. [Prior V7](android/Smart-Ring-R11-V7.apk) · [V6](android/Smart-Ring-R11-V6.apk).
+- **Android V10 test APK (latest):** [Download Smart Ring V10](https://github.com/NewsonsElectronics/Smart-Ring/raw/refs/heads/main/software/Smart-Ring-R11-V10.apk) · [Earlier builds](android/). Adds streamed local Ollama responses, conversation history and usage/timing statistics while retaining V9 features. Mocked tests passed; physical APK testing is ongoing.
 - **Earlier native Android V1:** [Releases](https://github.com/NewsonsElectronics/Smart-Ring/releases) · [native source adaptation](native/README.md).
 
 Git history tracks approved revisions.
