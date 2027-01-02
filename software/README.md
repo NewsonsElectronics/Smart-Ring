@@ -7,3 +7,7 @@
 - [Earlier Android builds and source archives](../android/)
 
 V10 adds streaming local AI responses and conversation history. Device testing is ongoing.
+
+## App screenshots
+
+The [project walkthrough](../README.md#chapter-3-the-software--creating-the-app) illustrates the app features using the [screenshots in this folder](images/).

@@ -6,3 +6,12 @@ These two files are provided for offline reverse-engineering experiments. **Do n
 - `RT11CR Counter Experiment - OFFLINE ONLY.zip` — offline counter proof of concept; SHA-256 `0f43aee6e58d817c2de8f8e98cef3856ff79d01ddd49f77b4e536d423d1a24bc`.
 
 The [command tester](https://newsonselectronics.github.io/Smart-Ring/tester.html) can examine the files locally and interpret previously captured OTA packets without sending firmware to the ring. Exact matching stock recovery firmware and hardware-specific validation are still needed for any flashing experiment.
+
+
+## Protocol diagrams and command tables
+
+- [Bluetooth LE communication](images/ble-protocol.png)
+- [UART packet format](images/packet-format.png)
+- [Manual UART test](images/manual-uart.png)
+- [Command reference tables (PDF)](R11C-command-reference.pdf) · [full command list](../COMMANDS.md)
+- [Offline firmware debugger](images/firmware-debugger.jpg)
