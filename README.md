@@ -20,7 +20,7 @@ This project explores the ring's chips and Bluetooth commands, then uses that kn
 
 You do not need to replace the original firmware to use the app.
 
-**Instructables:** *I Hacked My Smart Ring, So Can You* — a three-chapter guide by [NewsonsElectronics](https://www.instructables.com/member/NewsonsElectronics/). The article is being prepared for publication.
+**Instructables:** [I Hacked My Smart Ring, So Can You](https://www.instructables.com/I-Hacked-My-Smart-Ring-So-Can-You/) — a three-chapter guide by [NewsonsElectronics](https://www.instructables.com/member/NewsonsElectronics/).
 
 | Chapter | Supporting files |
 | --- | --- |
